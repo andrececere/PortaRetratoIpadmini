@@ -45,6 +45,14 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
 #wxDesc{font-size:17px;opacity:.9;margin-top:4px}
 #wxDays{margin-top:8px;border-collapse:collapse;margin-left:auto}
 #wxDays td{font-size:16px;padding:2px 0 2px 12px;text-align:right;opacity:.9}
+#fx{font-size:17px;line-height:1.5;display:none}
+#fx .num{font-size:21px;margin-left:2px}
+#fx .pc{font-size:14px}
+#alerts{display:none;text-align:left;max-width:330px;margin-left:auto;padding:8px 14px}
+.al{border-left:4px solid rgba(255,255,255,.35);padding:5px 0 5px 10px;margin:4px 0;overflow:hidden}
+.alIc{float:left;font-size:24px;margin:2px 8px 0 0}
+.alTx{overflow:hidden;font-size:16px;line-height:1.25}
+.alTx span{font-size:14px;opacity:.85}
 #cal{border-collapse:collapse}
 #calTitle{font-size:22px;text-align:right;margin-bottom:6px}
 #cal td,#cal th{width:34px;height:30px;text-align:center;font-size:18px;padding:0}
@@ -91,6 +99,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
 <div id="tl" class="hud">
   <div id="greet" class="num"></div>
   <div id="cd" class="card"><div><span id="cdNum" class="num"></span><span id="cdUnit" class="num"></span></div><div id="cdTxt"></div></div>
+  <div id="fx" class="card"></div>
 </div>
 <div id="tr" class="hud">
   <div id="wx" class="card">
@@ -99,6 +108,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
     <div id="wxDesc"></div>
     <table id="wxDays"></table>
   </div>
+  <div id="alerts" class="card"></div>
 </div>
 <div id="bl" class="hud">
   <div id="wday" class="num"></div>
@@ -151,6 +161,8 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
   <label class="row">Saudação (Bom dia…) <input type="checkbox" id="sGreet"></label>
   <label class="row">Calendário do mês <input type="checkbox" id="sCal"></label>
   <label class="row">Previsão do tempo <input type="checkbox" id="sWx"></label>
+  <label class="row">Alertas de tempo <input type="checkbox" id="sAlert"></label>
+  <label class="row">Dólar e euro <input type="checkbox" id="sFx"></label>
 
   <h3>Contagem regressiva</h3>
   <label class="row">Mostrar <input type="checkbox" id="sCd"></label>
@@ -187,7 +199,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
 
   /* ---------- Ajustes ---------- */
   var DEF = { interval: 15, fade: 1, fit: 'contain', shuffle: 1, theme: 'cards',
-    clock: true, secs: true, h24: true, date: true, greet: true, cal: true, wx: true,
+    clock: true, secs: true, h24: true, date: true, greet: true, cal: true, wx: true, alert: true, fx: true,
     cd: true, cdName: 'o Natal', cdDate: '25/12',
     lat: -31.7654, lon: -52.3376, city: 'Pelotas', night: false, nightFrom: 23, nightTo: 7 };
   var S = {};
@@ -427,7 +439,8 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
     $('date').textContent = d.getDate() + ' de ' + MESES[d.getMonth()];
     $('greet').textContent = h >= 5 && h < 12 ? 'Bom dia' : (h >= 12 && h < 18 ? 'Boa tarde' : 'Boa noite');
     var key = d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
-    if (key !== lastDay) { lastDay = key; buildCalendar(d); updateCountdown(d); if (lastWx) renderWx(lastWx); }
+    if (key !== lastDay) { lastDay = key; buildCalendar(d); updateCountdown(d); }
+    if (lastWx && m % 5 === 0) renderAlerts(lastWx);
     checkNight(h);
   }
   function buildCalendar(d) {
@@ -470,9 +483,9 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
     else if (!on && paused) { paused = false; schedule(); }
   }
 
-  /* ---------- Previsão do tempo ----------
-     1) tenta direto no Open-Meteo; 2) se falhar (iOS 9 recusa o certificado),
-     lê weather.json do próprio site, atualizado pelo GitHub a cada 30 min. */
+  /* ---------- Previsão do tempo, alertas e cotação ----------
+     1) lê weather.json do próprio site (o GitHub atualiza a cada 30 min; funciona no iOS 9);
+     2) se o arquivo faltar ou estiver velho, tenta direto no Open-Meteo. */
   var WMO = {
     0: ['☀️', 'Céu limpo'], 1: ['🌤', 'Poucas nuvens'], 2: ['⛅', 'Parcialmente nublado'], 3: ['☁️', 'Nublado'],
     45: ['🌫', 'Neblina'], 48: ['🌫', 'Neblina'], 51: ['🌦', 'Garoa fraca'], 53: ['🌦', 'Garoa'], 55: ['🌦', 'Garoa forte'],
@@ -510,21 +523,112 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
     return l;
   }
   function ymd(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function ymdh(s) { var a = String(s).split('T'), d = ymd(a[0]); d.setHours(parseInt(a[1], 10) || 0); return d; }
+  function arr(o, k, i) { return o && o[k] && o[k][i] != null ? o[k][i] : null; }
   function normalize(j, city, src, updated) {
     if (!j || !j.current) return null;
-    var w = { t: updated || new Date().getTime(), lat: S.lat, lon: S.lon, city: city, src: src,
-      temp: j.current.temperature_2m, code: j.current.weather_code, day: j.current.is_day, days: [] };
-    var dl = j.daily;
-    if (dl && dl.time) {
-      for (var i = 0; i < dl.time.length; i++)
-        w.days.push({ d: dl.time[i], code: dl.weather_code ? dl.weather_code[i] : null,
-          max: dl.temperature_2m_max[i], min: dl.temperature_2m_min[i] });
-    }
+    var w = { t: updated || new Date().getTime(), city: city, src: src,
+      temp: j.current.temperature_2m, code: j.current.weather_code, day: j.current.is_day,
+      days: [], hours: [], alerts: j.alerts || null, fx: j.fx || null };
+    var dl = j.daily, hr = j.hourly, i;
+    if (dl && dl.time) for (i = 0; i < dl.time.length; i++)
+      w.days.push({ d: dl.time[i], code: arr(dl, 'weather_code', i), max: arr(dl, 'temperature_2m_max', i),
+        min: arr(dl, 'temperature_2m_min', i), prob: arr(dl, 'precipitation_probability_max', i), rain: arr(dl, 'precipitation_sum', i) });
+    if (hr && hr.time) for (i = 0; i < hr.time.length; i++)
+      w.hours.push({ t: hr.time[i], prob: arr(hr, 'precipitation_probability', i), mm: arr(hr, 'precipitation', i),
+        code: arr(hr, 'weather_code', i), gust: arr(hr, 'wind_gusts_10m', i) });
     return w;
   }
+
+  /* Alertas: avisos oficiais do INMET + análise da previsão hora a hora (tudo calculado na hora) */
+  function whenTxt(d, now) {
+    var t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    var dd = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(), diff = Math.round((dd - t0) / 86400000);
+    var h = d.getHours() + 'h';
+    if (diff === 0) return 'às ' + h;
+    if (diff === 1) return 'amanhã às ' + h;
+    return DIAS3[d.getDay()].toLowerCase() + ' às ' + h;
+  }
+  function isRain(h) {
+    if (h.mm != null && h.mm >= 0.5) return true;
+    if (h.prob != null) return h.prob >= 50 && (h.code == null || h.code >= 51);
+    return h.code != null && h.code >= 51 && h.code !== 45 && h.code !== 48;
+  }
+  var ALCOR = { 1: '#f1c40f', 2: '#e67e22', 3: '#e74c3c' };
+  function computeAlerts(w) {
+    var now = new Date(), nowS = now.getTime() / 1000, out = [], i, h, d;
+    // 1) oficiais (INMET)
+    if (w.alerts) for (i = 0; i < w.alerts.length && out.length < 2; i++) {
+      var a = w.alerts[i];
+      if (a.fim && a.fim < nowS) continue;
+      var sub = a.inicio && a.inicio > nowS ? 'a partir de ' + whenTxt(new Date(a.inicio * 1000), now).replace('às ', '') :
+        (a.fim ? 'até ' + whenTxt(new Date(a.fim * 1000), now).replace('às ', '') : '');
+      out.push({ ic: '⚠️', txt: a.evento, sub: a.severidade + (sub ? ' · ' + sub : '') + ' · INMET', cor: ALCOR[a.nivel] || ALCOR[1] });
+    }
+    // 2) previsão hora a hora (próximas 12 h)
+    var prox = [];
+    for (i = 0; i < w.hours.length; i++) {
+      d = ymdh(w.hours[i].t);
+      if (d.getTime() + 3600000 > now.getTime() && d.getTime() < now.getTime() + 12 * 3600000) prox.push({ d: d, h: w.hours[i] });
+    }
+    var storm = null, rainNow = prox.length && isRain(prox[0].h), rainAt = null, rainEnd = null, gust = null;
+    for (i = 0; i < prox.length; i++) {
+      h = prox[i].h;
+      if (!storm && h.code != null && h.code >= 95) storm = prox[i];
+      if (!rainAt && isRain(h)) rainAt = prox[i];
+      if (rainNow && !rainEnd && !isRain(h)) rainEnd = prox[i];
+      if (h.gust != null && h.gust >= 55 && (!gust || h.gust > gust.h.gust)) gust = prox[i];
+    }
+    if (storm) out.push({ ic: '⛈', txt: 'Risco de temporal ' + whenTxt(storm.d, now), sub: 'Previsão por hora' });
+    else if (rainNow) out.push({ ic: '🌧', txt: 'Chovendo agora', sub: rainEnd ? 'deve parar perto das ' + rainEnd.d.getHours() + 'h' : 'chuva nas próximas horas' });
+    else if (rainAt) out.push({ ic: '🌧', txt: 'Chuva prevista ' + whenTxt(rainAt.d, now), sub: rainAt.h.prob != null ? 'chance de ' + rainAt.h.prob + '%' : 'previsão por hora' });
+    if (gust) out.push({ ic: '💨', txt: 'Rajadas de até ' + Math.round(gust.h.gust) + ' km/h', sub: whenTxt(gust.d, now) });
+    // 3) amanhã: guarda-chuva, calor, frio
+    var t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), hoje = null, amanha = null;
+    for (i = 0; i < w.days.length; i++) {
+      var dt = ymd(w.days[i].d).getTime();
+      if (dt === t0) hoje = w.days[i]; else if (dt === t0 + 86400000 || (dt > t0 && dt < t0 + 90000000)) amanha = w.days[i];
+    }
+    if (amanha && !storm && !rainAt && now.getHours() >= 16) {
+      var vai = amanha.prob != null ? amanha.prob >= 60 : (amanha.rain != null && amanha.rain >= 2);
+      if (vai) out.push({ ic: '☂️', txt: 'Leve guarda-chuva amanhã', sub: amanha.prob != null ? 'chance de ' + amanha.prob + '%' : Math.round(amanha.rain) + ' mm previstos' });
+    }
+    if (hoje && now.getHours() < 15 && hoje.max >= 34) out.push({ ic: '🥵', txt: 'Calor forte hoje', sub: 'máxima de ' + Math.round(hoje.max) + '°' });
+    else if (amanha && amanha.max >= 34) out.push({ ic: '🥵', txt: 'Calor forte amanhã', sub: 'máxima de ' + Math.round(amanha.max) + '°' });
+    if (amanha && amanha.min <= 3) out.push({ ic: '🥶', txt: 'Risco de geada amanhã cedo', sub: 'mínima de ' + Math.round(amanha.min) + '°' });
+    else if (amanha && amanha.min <= 6) out.push({ ic: '🧥', txt: 'Madrugada fria amanhã', sub: 'mínima de ' + Math.round(amanha.min) + '°' });
+    return out.slice(0, 3);
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+  function renderAlerts(w) {
+    var box = $('alerts'), list = (S.alert && w) ? computeAlerts(w) : [], html = '', i;
+    for (i = 0; i < list.length; i++) {
+      html += '<div class="al"' + (list[i].cor ? ' style="border-left-color:' + list[i].cor + '"' : '') + '>' +
+        '<span class="alIc">' + list[i].ic + '</span><div class="alTx"><b>' + esc(list[i].txt) + '</b><br><span>' +
+        esc(list[i].sub) + '</span></div></div>';
+    }
+    box.innerHTML = html;
+    box.style.display = html ? 'block' : 'none';
+  }
+  function money(v) { return v == null ? '–' : v.toFixed(2).replace('.', ','); }
+  function pct(p) {
+    if (p == null) return '';
+    var up = p > 0, z = p === 0;
+    return ' <span class="pc" style="color:' + (z ? '#bbb' : (up ? '#7dd87d' : '#ff8a80')) + '">' +
+      (z ? '•' : (up ? '▲' : '▼')) + Math.abs(p).toFixed(2).replace('.', ',') + '%</span>';
+  }
+  function renderFx(w) {
+    var fx = w && w.fx, box = $('fx');
+    if (!S.fx || !fx || !fx.usd) { box.style.display = 'none'; return; }
+    box.innerHTML = '<div>💵 Dólar <b class="num">R$ ' + money(fx.usd.bid) + '</b>' + pct(fx.usd.pct) + '</div>' +
+      (fx.eur ? '<div>💶 Euro <b class="num">R$ ' + money(fx.eur.bid) + '</b>' + pct(fx.eur.pct) + '</div>' : '');
+    box.style.display = 'block';
+  }
+
   var wxTimer = null, lastWx = null;
   function renderWx(w) {
     lastWx = w;
+    renderAlerts(w); renderFx(w);
     if (!S.wx) { $('wx').style.display = 'none'; return; }
     if (!w) {
       $('wxCity').textContent = S.city; $('wxIcon').textContent = ''; $('wxTemp').textContent = '';
@@ -536,7 +640,6 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
     $('wxCity').textContent = w.city;
     $('wxIcon').textContent = icon;
     $('wxTemp').textContent = Math.round(w.temp) + '°';
-    // procura "hoje" e os próximos 3 dias
     var now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), k, rows = '', hoje = null, shown = 0;
     for (k = 0; k < w.days.length; k++) {
       var dd = ymd(w.days[k].d), dt = dd.getTime();
@@ -553,28 +656,29 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
     $('wx').style.display = 'block';
   }
   function wxOk(w) {
-    lsSet('rf_wx', JSON.stringify(w)); renderWx(w);
+    lsSet('rf_wx2', JSON.stringify(w)); renderWx(w);
     var u = new Date(w.t);
     $('wxStatus').textContent = (w.src === 'site' ? 'Previsão do arquivo do site (' + w.city + '), ' : 'Previsão direta, ') +
       'atualizada às ' + pad(u.getHours()) + ':' + pad(u.getMinutes()) + '.';
-    wxTimer = setTimeout(loadWx, 30 * 60000);
+    wxTimer = setTimeout(loadWx, 15 * 60000);
   }
   function loadWx() {
     clearTimeout(wxTimer);
-    if (!S.wx) { renderWx(null); return; }
+    if (!S.wx && !S.alert && !S.fx) { renderWx(null); return; }
     var cached = null;
-    try { cached = JSON.parse(lsGet('rf_wx') || 'null'); } catch (e) {}
-    if (cached && cached.days && new Date().getTime() - cached.t < 6 * 3600000) renderWx(cached);
+    try { cached = JSON.parse(lsGet('rf_wx2') || 'null'); } catch (e) {}
+    if (!lastWx && cached && cached.days && new Date().getTime() - cached.t < 12 * 3600000) renderWx(cached);
     else if (!lastWx) renderWx(null);
-    var path = '/v1/forecast?latitude=' + S.lat + '&longitude=' + S.lon +
-      '&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=4';
-    xhrJSON(apiUrls('api.open-meteo.com', path), 10000, function (j) {
-      var w = normalize(j, S.city, 'direto');
-      if (w) { wxOk(w); return; }
-      xhrJSON(['weather.json?t=' + new Date().getTime()], 10000, function (f) {
-        var w2 = f ? normalize(f, f.city || 'Previsão', 'site', f.updated ? f.updated * 1000 : null) : null;
-        if (w2 && new Date().getTime() - w2.t < 12 * 3600000) { wxOk(w2); return; }
-        if (!lastWx) { $('wxDesc').textContent = 'Previsão indisponível'; }
+    xhrJSON(['weather.json?t=' + new Date().getTime()], 15000, function (f) {
+      var w = f ? normalize(f, f.city || 'Previsão', 'site', f.updated ? f.updated * 1000 : null) : null;
+      if (w && new Date().getTime() - w.t < 12 * 3600000) { wxOk(w); return; }
+      var path = '/v1/forecast?latitude=' + S.lat + '&longitude=' + S.lon +
+        '&current=temperature_2m,weather_code,is_day&hourly=precipitation_probability,precipitation,weather_code,wind_gusts_10m&forecast_hours=36' +
+        '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum&timezone=auto&forecast_days=4';
+      xhrJSON(apiUrls('api.open-meteo.com', path), 10000, function (j) {
+        var w2 = normalize(j, S.city, 'direto');
+        if (w2) { if (w && w.fx) w2.fx = w.fx; wxOk(w2); return; }
+        if (!lastWx) $('wxDesc').textContent = 'Previsão indisponível';
         $('wxStatus').textContent = 'Não foi possível atualizar a previsão. Tentando de novo em 5 min.';
         wxTimer = setTimeout(loadWx, 5 * 60000);
       });
@@ -587,7 +691,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
     xhrJSON(apiUrls('geocoding-api.open-meteo.com', '/v1/search?count=5&language=pt&format=json&name=' + encodeURIComponent(q)), 15000, function (j) {
       box.innerHTML = '';
       if (!j || !j.results || !j.results.length) {
-        box.innerHTML = '<p class="small">Não foi possível buscar. Neste iPad a previsão vem do arquivo do site (Pelotas).</p>'; return;
+        box.innerHTML = '<p class="small">Não foi possível buscar. Neste iPad a previsão vem do arquivo do site.</p>'; return;
       }
       for (var i = 0; i < j.results.length; i++) (function (r) {
         var b = document.createElement('button'); b.className = 'btn ghost';
@@ -609,7 +713,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
     document.body.className = S.theme === 'minimal' ? 'minimal' : '';
     show('clock', S.clock); show('wday', S.date); show('date', S.date);
     show('greet', S.greet); show('calBox', S.cal);
-    show('shadeT', S.greet || S.cd || S.wx); show('shadeB', S.clock || S.date || S.cal);
+    show('shadeT', S.greet || S.cd || S.wx || S.fx); show('shadeB', S.clock || S.date || S.cal);
     lastMin = -1; lastDay = '';
   }
   function updateCount() {
@@ -617,7 +721,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
       (DB ? '' : ' (modo limitado: cabem poucas fotos)');
   }
   var CHECKS = { sClock: 'clock', sSecs: 'secs', s24: 'h24', sDate: 'date', sGreet: 'greet', sCal: 'cal',
-    sWx: 'wx', sCd: 'cd', sNight: 'night' };
+    sWx: 'wx', sAlert: 'alert', sFx: 'fx', sCd: 'cd', sNight: 'night' };
   function openPanel() {
     var k;
     $('sInterval').value = String(S.interval); $('sFade').value = String(S.fade); $('sFit').value = S.fit;
@@ -629,7 +733,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
     $('panel').style.display = 'block'; panelOpen = true;
   }
   function closePanel() {
-    var oldShuffle = S.shuffle, oldWx = S.wx, k;
+    var oldShuffle = S.shuffle, oldWx = S.wx, oldAlert = S.alert, oldFx = S.fx, k;
     S.interval = +$('sInterval').value; S.fade = +$('sFade').value; S.fit = $('sFit').value;
     S.shuffle = +$('sShuffle').value; S.theme = $('sTheme').value;
     for (k in CHECKS) S[CHECKS[k]] = $(k).checked;
@@ -638,7 +742,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
     S.nightFrom = Math.max(0, Math.min(23, parseInt($('sNightFrom').value, 10) || 0));
     S.nightTo = Math.max(0, Math.min(23, parseInt($('sNightTo').value, 10) || 0));
     saveSettings(); applyLook(); tick();
-    if (S.wx !== oldWx) loadWx(); else renderWx(lastWx);
+    if (S.wx !== oldWx || S.alert !== oldAlert || S.fx !== oldFx) loadWx(); else renderWx(lastWx);
     if (S.shuffle !== oldShuffle) buildOrder();
     $('panel').style.display = 'none'; panelOpen = false;
     if (!ids.length) $('empty').style.display = 'block';
