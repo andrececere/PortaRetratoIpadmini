@@ -1,0 +1,46 @@
+name: Atualizar previsão do tempo
+
+# O iPad mini 1 (iOS 9) não aceita o certificado HTTPS do Open-Meteo.
+# Este robô busca a previsão a cada 30 min e salva em weather.json,
+# que o iPad lê do próprio site (mesmo endereço que já funciona).
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/tempo.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tempo
+  cancel-in-progress: false
+
+env:
+  CIDADE: "Pelotas"
+  LAT: "-31.7654"
+  LON: "-52.3376"
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Buscar previsão
+        run: |
+          set -e
+          URL="https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=America%2FSao_Paulo&forecast_days=5"
+          curl -sf --retry 3 --max-time 30 "$URL" -o raw.json
+          jq -c --arg city "$CIDADE" '{city:$city, updated:(now|floor), current:{temperature_2m:.current.temperature_2m, weather_code:.current.weather_code, is_day:.current.is_day}, daily}' raw.json > weather.json
+          rm raw.json
+          cat weather.json
+      - name: Salvar no site
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add weather.json
+          git commit -m "Atualiza previsão do tempo" || exit 0
+          git pull --rebase -q || true
+          git push
