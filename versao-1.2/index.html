@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Porta-Retrato</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Porta-Retrato">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#000000">
+<style>
+/* Somente CSS suportado pelo Safari 9 (iOS 9). Sem variáveis, grid, object-fit ou backdrop-filter. */
+html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;overflow:hidden;
+  font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-user-select:none;-webkit-touch-callout:none;
+  -webkit-tap-highlight-color:rgba(0,0,0,0);-webkit-text-size-adjust:100%}
+.layer{position:absolute;top:0;left:0;right:0;bottom:0;background-color:#000;background-repeat:no-repeat;
+  background-position:center center;-webkit-background-size:contain;background-size:contain;opacity:0;
+  -webkit-transform:translateZ(0);transform:translateZ(0)}
+.cover .layer{-webkit-background-size:cover;background-size:cover}
+.fade .layer{-webkit-transition:opacity 1.2s ease-in-out;transition:opacity 1.2s ease-in-out}
+#shadeT,#shadeB{position:absolute;left:0;right:0;pointer-events:none}
+#shadeT{top:0;height:150px;background:-webkit-linear-gradient(top,rgba(0,0,0,.4),rgba(0,0,0,0));background:linear-gradient(to bottom,rgba(0,0,0,.4),rgba(0,0,0,0))}
+#shadeB{bottom:0;height:220px;background:-webkit-linear-gradient(top,rgba(0,0,0,0),rgba(0,0,0,.55));background:linear-gradient(to bottom,rgba(0,0,0,0),rgba(0,0,0,.55))}
+
+/* HUD */
+.hud{position:absolute;pointer-events:none;text-shadow:0 1px 4px rgba(0,0,0,.7)}
+#tl{top:26px;left:28px}
+#tr{top:26px;right:28px;text-align:right}
+#bl{bottom:22px;left:28px}
+#br{bottom:24px;right:28px}
+.card{background:rgba(35,28,24,.6);border-radius:18px;padding:12px 18px;margin-top:10px;text-shadow:none}
+.num{font-family:"DIN Condensed","DINCondensed-Bold","Arial Narrow","Helvetica Neue",sans-serif;font-weight:bold}
+#greet{font-size:34px}
+#cdNum{font-size:58px;line-height:.9}
+#cdUnit{font-size:24px;margin-left:4px}
+#cdTxt{font-size:19px;opacity:.9;margin-top:4px}
+#wday{font-size:30px}
+#date{font-size:22px;opacity:.9;margin-top:2px}
+#clock{font-size:104px;line-height:.9;margin-top:6px;letter-spacing:-1px}
+#secs{font-size:34px;margin-left:6px;opacity:.85;letter-spacing:0}
+#wxCity{font-size:20px}
+#wxMain{font-size:52px;line-height:1;margin-top:6px}
+#wxIcon{font-size:34px;vertical-align:8px;margin-right:4px}
+#wxDesc{font-size:17px;opacity:.9;margin-top:4px}
+#wxDays{margin-top:8px;border-collapse:collapse;margin-left:auto}
+#wxDays td{font-size:16px;padding:2px 0 2px 12px;text-align:right;opacity:.9}
+#fx{font-size:17px;line-height:1.5;display:none}
+#fx .num{font-size:21px;margin-left:2px}
+#fx .pc{font-size:14px}
+#alerts{display:none;text-align:left;max-width:330px;margin-left:auto;padding:8px 14px}
+.al{border-left:4px solid rgba(255,255,255,.35);padding:5px 0 5px 10px;margin:4px 0;overflow:hidden}
+.alIc{float:left;font-size:24px;margin:2px 8px 0 0}
+.alTx{overflow:hidden;font-size:16px;line-height:1.25}
+.alTx span{font-size:14px;opacity:.85}
+#cal{border-collapse:collapse}
+#calTitle{font-size:22px;text-align:right;margin-bottom:6px}
+#cal td,#cal th{width:34px;height:30px;text-align:center;font-size:18px;padding:0}
+#cal th{font-size:15px;opacity:.7;font-weight:normal}
+#cal .today span{display:inline-block;width:30px;height:30px;line-height:32px;border-radius:15px;background:#f2a654;color:#2a1d12}
+/* Tema minimalista */
+.minimal .card{background:none;padding:0 2px}
+.minimal .num{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:200}
+.minimal #wday,.minimal #greet{font-weight:300}
+
+#night{position:absolute;top:0;left:0;right:0;bottom:0;background:#000;opacity:.85;display:none;pointer-events:none}
+#empty{position:absolute;top:0;left:0;right:0;bottom:0;text-align:center;padding-top:22%}
+#empty h1{font-size:44px;font-weight:200;margin:0 0 10px}
+#empty p{font-size:18px;font-weight:300;opacity:.75;margin:0 auto 30px;max-width:460px;line-height:1.4}
+.btn{display:inline-block;background:#fff;color:#000;font-size:18px;padding:12px 22px;border-radius:10px;margin:4px;
+  border:0;font-family:inherit;cursor:pointer}
+.btn.ghost{background:#333;color:#fff}
+.btn.red{background:#c0392b;color:#fff}
+#file{position:absolute;left:-9999px;top:0;width:1px;height:1px;opacity:0}
+#busy{position:absolute;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.85);display:none;text-align:center;
+  padding-top:30%;font-size:22px;font-weight:300}
+#panel{position:absolute;top:0;right:0;bottom:0;width:380px;max-width:100%;background:#151515;display:none;
+  overflow-y:scroll;-webkit-overflow-scrolling:touch;box-shadow:-4px 0 20px rgba(0,0,0,.6)}
+#panel .in{padding:18px 20px 40px}
+#panel h2{font-size:26px;font-weight:300;margin:0 0 6px}
+#panel h3{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:#999;margin:22px 0 8px;font-weight:600}
+.row{display:block;padding:11px 0;border-bottom:1px solid #2a2a2a;font-size:17px;overflow:hidden}
+.row select,.row input[type=number],.row input[type=text]{float:right;font-size:16px}
+.row input[type=checkbox]{float:right;width:22px;height:22px;margin:0}
+.row input[type=number]{width:56px}
+.row input[type=text]{width:130px}
+#city{width:62%;font-size:16px;padding:6px}
+#cityRes .btn{display:block;text-align:left;margin:6px 0}
+.small{font-size:14px;color:#999;line-height:1.45}
+</style>
+</head>
+<body>
+<div id="stage" class="fade">
+  <div id="la" class="layer"></div>
+  <div id="lb" class="layer"></div>
+</div>
+<div id="shadeT"></div><div id="shadeB"></div>
+
+<div id="tl" class="hud">
+  <div id="greet" class="num"></div>
+  <div id="cd" class="card"><div><span id="cdNum" class="num"></span><span id="cdUnit" class="num"></span></div><div id="cdTxt"></div></div>
+  <div id="fx" class="card"></div>
+</div>
+<div id="tr" class="hud">
+  <div id="wx" class="card">
+    <div id="wxCity" class="num"></div>
+    <div id="wxMain" class="num"><span id="wxIcon"></span><span id="wxTemp"></span></div>
+    <div id="wxDesc"></div>
+    <table id="wxDays"></table>
+  </div>
+  <div id="alerts" class="card"></div>
+</div>
+<div id="bl" class="hud">
+  <div id="wday" class="num"></div>
+  <div id="date"></div>
+  <div id="clock" class="num"></div>
+</div>
+<div id="br" class="hud">
+  <div id="calBox" class="card"><div id="calTitle" class="num"></div><table id="cal"></table></div>
+</div>
+<div id="night"></div>
+
+<div id="empty" style="display:none">
+  <h1>Porta-Retrato</h1>
+  <p>As fotos ficam salvas neste aparelho e funcionam sem internet.</p>
+  <label for="file" class="btn" onclick="">Adicionar fotos</label>
+</div>
+
+<input type="file" id="file" accept="image/*" multiple>
+<div id="busy"></div>
+
+<div id="panel"><div class="in">
+  <h2>Ajustes</h2>
+  <div class="small" id="count"></div>
+
+  <h3>Fotos</h3>
+  <label for="file" class="btn" onclick="">Adicionar fotos</label>
+  <button class="btn red" id="clearAll">Apagar todas</button>
+
+  <h3>Apresentação</h3>
+  <label class="row">Trocar a cada
+    <select id="sInterval">
+      <option value="5">5 s</option><option value="10">10 s</option><option value="15">15 s</option>
+      <option value="30">30 s</option><option value="60">1 min</option><option value="120">2 min</option>
+      <option value="300">5 min</option><option value="900">15 min</option>
+    </select></label>
+  <label class="row">Transição
+    <select id="sFade"><option value="1">Suave</option><option value="0">Nenhuma</option></select></label>
+  <label class="row">Enquadramento
+    <select id="sFit"><option value="contain">Foto inteira</option><option value="cover">Preencher tela</option></select></label>
+  <label class="row">Ordem
+    <select id="sShuffle"><option value="1">Aleatória</option><option value="0">Sequencial</option></select></label>
+  <label class="row">Visual
+    <select id="sTheme"><option value="cards">Cartões</option><option value="minimal">Minimalista</option></select></label>
+
+  <h3>Na tela</h3>
+  <label class="row">Relógio <input type="checkbox" id="sClock"></label>
+  <label class="row">Segundos <input type="checkbox" id="sSecs"></label>
+  <label class="row">Formato 24 h <input type="checkbox" id="s24"></label>
+  <label class="row">Dia e data <input type="checkbox" id="sDate"></label>
+  <label class="row">Saudação (Bom dia…) <input type="checkbox" id="sGreet"></label>
+  <label class="row">Calendário do mês <input type="checkbox" id="sCal"></label>
+  <label class="row">Previsão do tempo <input type="checkbox" id="sWx"></label>
+  <label class="row">Alertas de tempo <input type="checkbox" id="sAlert"></label>
+  <label class="row">Dólar e euro <input type="checkbox" id="sFx"></label>
+
+  <h3>Contagem regressiva</h3>
+  <label class="row">Mostrar <input type="checkbox" id="sCd"></label>
+  <label class="row">Até <input type="text" id="sCdName" placeholder="o Natal"></label>
+  <label class="row">Data (dia/mês) <input type="text" id="sCdDate" placeholder="25/12"></label>
+
+  <h3>Tempo</h3>
+  <div class="row">Local: <b id="cityName"></b></div>
+  <div style="margin-top:10px"><input id="city" type="text" placeholder="Nome da cidade">
+    <button class="btn ghost" id="citySearch">Buscar</button></div>
+  <div id="cityRes"></div>
+  <button class="btn ghost" id="geo">Usar minha localização</button>
+  <div class="small" id="wxStatus"></div>
+
+  <h3>Modo noite</h3>
+  <label class="row">Escurecer e pausar <input type="checkbox" id="sNight"></label>
+  <label class="row">Das <input type="number" id="sNightFrom" min="0" max="23"></label>
+  <label class="row">Até <input type="number" id="sNightTo" min="0" max="23"></label>
+
+  <h3>Dicas</h3>
+  <p class="small">• Toque na foto para abrir os ajustes. Deslize para os lados para trocar de foto.<br>
+  • Compartilhar &rarr; “Adicionar à Tela de Início” para abrir em tela cheia.<br>
+  • Ajustes do iPad &rarr; Geral &rarr; Bloqueio Automático &rarr; Nunca, para a tela não apagar.<br>
+  • Acesso Guiado (Ajustes &rarr; Geral &rarr; Acessibilidade) trava o iPad no porta-retrato.</p>
+
+  <button class="btn" id="close" style="margin-top:14px">Fechar</button>
+</div></div>
+
+<script>
+(function () {
+  'use strict';
+  // ES5 puro: sem let/const, arrow functions, fetch, Promise ou template strings.
+  var $ = function (id) { return document.getElementById(id); };
+
+  /* ---------- Ajustes ---------- */
+  var DEF = { interval: 15, fade: 1, fit: 'contain', shuffle: 1, theme: 'cards',
+    clock: true, secs: true, h24: true, date: true, greet: true, cal: true, wx: true, alert: true, fx: true,
+    cd: true, cdName: 'o Natal', cdDate: '25/12',
+    lat: -31.7654, lon: -52.3376, city: 'Pelotas', night: false, nightFrom: 23, nightTo: 7 };
+  var S = {};
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  (function loadSettings() {
+    var saved = null, k;
+    try { saved = JSON.parse(lsGet('rf_settings') || 'null'); } catch (e) {}
+    for (k in DEF) { S[k] = (saved && saved.hasOwnProperty(k)) ? saved[k] : DEF[k]; }
+  })();
+  function saveSettings() { lsSet('rf_settings', JSON.stringify(S)); }
+
+  /* ---------- Armazenamento (IndexedDB, com fallback localStorage) ---------- */
+  var DB = null, ids = [];
+  function dbOpen(cb) {
+    if (!window.indexedDB) { cb(); return; }
+    var done = false, fin = function () { if (!done) { done = true; cb(); } };
+    try {
+      var r = indexedDB.open('portaretrato', 1);
+      r.onupgradeneeded = function (e) {
+        var db = e.target.result;
+        if (!db.objectStoreNames.contains('photos')) db.createObjectStore('photos', { keyPath: 'id' });
+      };
+      r.onsuccess = function (e) { DB = e.target.result; fin(); };
+      r.onerror = function () { DB = null; fin(); };
+      r.onblocked = function () { fin(); };
+      setTimeout(fin, 4000);
+    } catch (e) { fin(); }
+  }
+  function store(mode) { return DB.transaction(['photos'], mode).objectStore('photos'); }
+  function putPhoto(id, data, cb) {
+    if (DB) {
+      try {
+        var t = DB.transaction(['photos'], 'readwrite');
+        t.objectStore('photos').put({ id: id, data: data });
+        t.oncomplete = function () { cb(true); };
+        t.onerror = t.onabort = function () { cb(false); };
+      } catch (e) { cb(false); }
+    } else cb(lsSet('rf_p_' + id, data));
+  }
+  function getPhoto(id, cb) {
+    if (DB) {
+      try {
+        var r = store('readonly').get(id);
+        r.onsuccess = function () { cb(r.result ? r.result.data : null); };
+        r.onerror = function () { cb(null); };
+      } catch (e) { cb(null); }
+    } else cb(lsGet('rf_p_' + id));
+  }
+  function clearPhotos(cb) {
+    var i;
+    for (i = 0; i < ids.length; i++) lsDel('rf_p_' + ids[i]);
+    ids = []; saveIds();
+    if (DB) {
+      try { var r = store('readwrite').clear(); r.onsuccess = r.onerror = function () { cb(); }; } catch (e) { cb(); }
+    } else cb();
+  }
+  function saveIds() { lsSet('rf_ids', JSON.stringify(ids)); }
+  function loadIds(cb) {
+    var list = null;
+    try { list = JSON.parse(lsGet('rf_ids') || 'null'); } catch (e) {}
+    if (list && list.length) { ids = list; cb(); return; }
+    if (!DB) { ids = []; cb(); return; }
+    ids = [];
+    try {
+      var c = store('readonly').openCursor();
+      c.onsuccess = function (e) {
+        var cur = e.target.result;
+        if (cur) { ids.push(cur.key); cur['continue'](); } else { saveIds(); cb(); }
+      };
+      c.onerror = function () { cb(); };
+    } catch (e) { cb(); }
+  }
+
+  /* ---------- Processamento das fotos (reduz para a tela do iPad) ---------- */
+  var MAXSIDE = Math.min(1600, Math.max(1024,
+    Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1)));
+  var autoOrient = !!(window.CSS && CSS.supports && CSS.supports('image-orientation', 'from-image'));
+
+  function exifOrientation(buf) {
+    try {
+      var v = new DataView(buf), len = v.byteLength, off = 2;
+      if (v.getUint16(0, false) !== 0xFFD8) return 1;
+      while (off + 4 < len) {
+        var m = v.getUint16(off, false); off += 2;
+        if (m === 0xFFE1) {
+          if (v.getUint32(off + 2, false) !== 0x45786966) return 1;
+          var tiff = off + 8, little = v.getUint16(tiff, false) === 0x4949;
+          var ifd = tiff + v.getUint32(tiff + 4, little), n = v.getUint16(ifd, little), i, t;
+          for (i = 0; i < n; i++) {
+            t = ifd + 2 + i * 12;
+            if (t + 10 > len) return 1;
+            if (v.getUint16(t, little) === 0x0112) return v.getUint16(t + 8, little);
+          }
+          return 1;
+        } else if ((m & 0xFF00) !== 0xFF00) return 1;
+        else off += v.getUint16(off, false);
+      }
+    } catch (e) {}
+    return 1;
+  }
+  function squashRatio(img, ih) {
+    try {
+      var c = document.createElement('canvas'); c.width = 1; c.height = ih;
+      var x = c.getContext('2d'); x.drawImage(img, 0, 0);
+      var d = x.getImageData(0, 0, 1, ih).data, sy = 0, ey = ih, py = ih;
+      while (py > sy) { if (d[(py - 1) * 4 + 3] === 0) ey = py; else sy = py; py = (ey + sy) >> 1; }
+      var r = py / ih; c.width = c.height = 0;
+      return r === 0 ? 1 : r;
+    } catch (e) { return 1; }
+  }
+  function processFile(file, cb) {
+    var URLo = window.URL || window.webkitURL;
+    var fr = new FileReader();
+    fr.onload = function () {
+      var o = autoOrient ? 1 : exifOrientation(fr.result);
+      var url = URLo.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+        var sc = Math.min(1, MAXSIDE / Math.max(iw, ih));
+        var w = Math.round(iw * sc), h = Math.round(ih * sc);
+        var c = document.createElement('canvas'), x = c.getContext('2d');
+        if (o > 4) { c.width = h; c.height = w; } else { c.width = w; c.height = h; }
+        switch (o) {
+          case 2: x.transform(-1, 0, 0, 1, w, 0); break;
+          case 3: x.transform(-1, 0, 0, -1, w, h); break;
+          case 4: x.transform(1, 0, 0, -1, 0, h); break;
+          case 5: x.transform(0, 1, 1, 0, 0, 0); break;
+          case 6: x.transform(0, 1, -1, 0, h, 0); break;
+          case 7: x.transform(0, -1, -1, 0, h, w); break;
+          case 8: x.transform(0, -1, 1, 0, 0, w); break;
+        }
+        var sq = /jpe?g/i.test(file.type) ? squashRatio(img, ih) : 1;
+        x.drawImage(img, 0, 0, w, h / sq);
+        var data = null;
+        try { data = c.toDataURL('image/jpeg', 0.78); } catch (e) {}
+        c.width = c.height = 0; URLo.revokeObjectURL(url);
+        img.onload = img.onerror = null; img.src = '';
+        cb(data);
+      };
+      img.onerror = function () { URLo.revokeObjectURL(url); cb(null); };
+      img.src = url;
+    };
+    fr.onerror = function () { cb(null); };
+    fr.readAsArrayBuffer(file.slice(0, 131072));
+  }
+  function alertMsg(t) { setTimeout(function () { window.alert(t); }, 50); }
+  function importFiles(files) {
+    var list = [], i, ok = 0, fail = 0, full = false;
+    for (i = 0; i < files.length; i++) list.push(files[i]);
+    if (!list.length) return;
+    var busy = $('busy'); busy.style.display = 'block';
+    stopTimer();
+    function step(n) {
+      if (n >= list.length || full) {
+        busy.style.display = 'none'; saveIds(); buildOrder(); updateCount();
+        if (full) alertMsg('Espaço cheio: ' + ok + ' fotos salvas. Apague algumas para adicionar mais.');
+        else if (fail) alertMsg(ok + ' fotos salvas, ' + fail + ' não puderam ser lidas.');
+        if (ids.length) { $('empty').style.display = 'none'; showNext(0); }
+        $('file').value = '';
+        return;
+      }
+      busy.textContent = 'Preparando foto ' + (n + 1) + ' de ' + list.length + '…';
+      processFile(list[n], function (data) {
+        if (!data) { fail++; setTimeout(function () { step(n + 1); }, 30); return; }
+        var id = 'p' + new Date().getTime() + '_' + n;
+        putPhoto(id, data, function (saved) {
+          if (saved) { ids.push(id); ok++; } else full = true;
+          setTimeout(function () { step(n + 1); }, 30);
+        });
+      });
+    }
+    step(0);
+  }
+
+  /* ---------- Slideshow ---------- */
+  var la = $('la'), lb = $('lb'), front = la, back = lb, order = [], pos = -1, timer = null, paused = false;
+  function buildOrder() {
+    order = ids.slice(0);
+    if (S.shuffle == 1) {
+      for (var i = order.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1)), t = order[i]; order[i] = order[j]; order[j] = t;
+      }
+    }
+    pos = -1;
+  }
+  function stopTimer() { if (timer) { clearTimeout(timer); timer = null; } }
+  function schedule() { stopTimer(); if (!paused && order.length > 1) timer = setTimeout(function () { showNext(1); }, S.interval * 1000); }
+  function showNext(dir) {
+    stopTimer();
+    if (!order.length) return;
+    pos += (dir === 0 ? 1 : dir);
+    if (pos >= order.length) { if (S.shuffle == 1) buildOrder(); pos = 0; }
+    if (pos < 0) pos = order.length - 1;
+    getPhoto(order[pos], function (data) {
+      if (!data) { schedule(); return; }
+      var pre = new Image();
+      pre.onload = function () {
+        back.style.backgroundImage = 'url(' + data + ')';
+        var old = front; front = back; back = old;
+        void front.offsetWidth;
+        front.style.opacity = 1; back.style.opacity = 0;
+        setTimeout(function () { if (back.style.opacity === '0') back.style.backgroundImage = 'none'; },
+          S.fade == 1 ? 1500 : 50);
+        pre.onload = pre.onerror = null; pre.src = ''; pre = null;
+        schedule();
+      };
+      pre.onerror = function () { schedule(); };
+      pre.src = data;
+    });
+  }
+
+  /* ---------- Relógio, data, saudação, calendário, contagem ---------- */
+  var DIAS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
+  var DIAS3 = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  var clockTimer = null, lastMin = -1, lastDay = '';
+
+  function tick() {
+    var d = new Date(), h = d.getHours(), m = d.getMinutes(), s = d.getSeconds();
+    if (m !== lastMin) { lastMin = m; minuteUpdate(d); }
+    if (S.secs) { var el = $('secs'); if (el) el.textContent = pad(s); }
+    clearTimeout(clockTimer);
+    var wait = S.secs ? 1000 - d.getMilliseconds() + 10 : (60 - s) * 1000 - d.getMilliseconds() + 50;
+    clockTimer = setTimeout(tick, wait);
+  }
+  function minuteUpdate(d) {
+    var h = d.getHours(), m = d.getMinutes(), t;
+    if (S.h24) t = pad(h) + ':' + pad(m);
+    else t = ((h % 12) || 12) + ':' + pad(m);
+    $('clock').innerHTML = t + (S.secs ? '<span id="secs">' + pad(d.getSeconds()) + '</span>' : '') +
+      (S.h24 ? '' : '<span style="font-size:30px;margin-left:6px">' + (h < 12 ? 'AM' : 'PM') + '</span>');
+    $('wday').textContent = DIAS[d.getDay()];
+    $('date').textContent = d.getDate() + ' de ' + MESES[d.getMonth()];
+    $('greet').textContent = h >= 5 && h < 12 ? 'Bom dia' : (h >= 12 && h < 18 ? 'Boa tarde' : 'Boa noite');
+    var key = d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
+    if (key !== lastDay) { lastDay = key; buildCalendar(d); updateCountdown(d); }
+    if (lastWx && m % 5 === 0) renderAlerts(lastWx);
+    checkNight(h);
+  }
+  function buildCalendar(d) {
+    var y = d.getFullYear(), mo = d.getMonth(), today = d.getDate();
+    var first = new Date(y, mo, 1).getDay(), days = new Date(y, mo + 1, 0).getDate();
+    var html = '<tr><th>D</th><th>S</th><th>T</th><th>Q</th><th>Q</th><th>S</th><th>S</th></tr><tr>', i, col = 0;
+    for (i = 0; i < first; i++) { html += '<td></td>'; col++; }
+    for (i = 1; i <= days; i++) {
+      html += i === today ? '<td class="today num"><span>' + i + '</span></td>' : '<td class="num">' + i + '</td>';
+      col++;
+      if (col === 7 && i < days) { html += '</tr><tr>'; col = 0; }
+    }
+    html += '</tr>';
+    $('cal').innerHTML = html;
+    $('calTitle').textContent = cap(MESES[mo]) + ' ' + y;
+  }
+  function updateCountdown(d) {
+    var p = String(S.cdDate || '').split('/'), dd = parseInt(p[0], 10), mm = parseInt(p[1], 10);
+    if (!S.cd || !dd || !mm || mm > 12 || dd > 31) { $('cd').style.display = 'none'; return; }
+    var t0 = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    var tg = new Date(d.getFullYear(), mm - 1, dd);
+    if (tg < t0) tg = new Date(d.getFullYear() + 1, mm - 1, dd);
+    var n = Math.round((tg - t0) / 86400000), name = S.cdName || 'o evento';
+    if (n === 0) {
+      $('cdNum').textContent = 'Hoje'; $('cdUnit').textContent = ''; $('cdTxt').textContent = 'é ' + name + '!';
+    } else {
+      $('cdNum').textContent = n; $('cdUnit').textContent = n === 1 ? 'dia' : 'dias';
+      $('cdTxt').textContent = 'até ' + name;
+    }
+    $('cd').style.display = 'block';
+  }
+  function checkNight(h) {
+    var on = false;
+    if (S.night) {
+      var a = +S.nightFrom, b = +S.nightTo;
+      on = a > b ? (h >= a || h < b) : (h >= a && h < b);
+    }
+    $('night').style.display = on ? 'block' : 'none';
+    if (on && !paused) { paused = true; stopTimer(); }
+    else if (!on && paused) { paused = false; schedule(); }
+  }
+
+  /* ---------- Previsão do tempo, alertas e cotação ----------
+     1) lê weather.json do próprio site (o GitHub atualiza a cada 30 min; funciona no iOS 9);
+     2) se o arquivo faltar ou estiver velho, tenta direto no Open-Meteo. */
+  var WMO = {
+    0: ['☀️', 'Céu limpo'], 1: ['🌤', 'Poucas nuvens'], 2: ['⛅', 'Parcialmente nublado'], 3: ['☁️', 'Nublado'],
+    45: ['🌫', 'Neblina'], 48: ['🌫', 'Neblina'], 51: ['🌦', 'Garoa fraca'], 53: ['🌦', 'Garoa'], 55: ['🌦', 'Garoa forte'],
+    56: ['🌧', 'Garoa gelada'], 57: ['🌧', 'Garoa gelada'], 61: ['🌧', 'Chuva fraca'], 63: ['🌧', 'Chuva'],
+    65: ['🌧', 'Chuva forte'], 66: ['🌧', 'Chuva gelada'], 67: ['🌧', 'Chuva gelada'], 71: ['❄️', 'Neve fraca'],
+    73: ['❄️', 'Neve'], 75: ['❄️', 'Neve forte'], 77: ['❄️', 'Granizo fino'], 80: ['🌦', 'Pancadas de chuva'],
+    81: ['🌧', 'Pancadas de chuva'], 82: ['⛈', 'Pancadas fortes'], 85: ['❄️', 'Neve'], 86: ['❄️', 'Neve'],
+    95: ['⛈', 'Trovoadas'], 96: ['⛈', 'Trovoadas e granizo'], 99: ['⛈', 'Trovoadas e granizo']
+  };
+  function xhrJSON(urls, timeout, cb) {
+    var i = 0;
+    (function next() {
+      if (i >= urls.length) { cb(null); return; }
+      var u = urls[i++], x = new XMLHttpRequest(), done = false;
+      var fail = function () { if (!done) { done = true; next(); } };
+      try {
+        x.open('GET', u, true);
+        x.timeout = timeout;
+        x.onreadystatechange = function () {
+          if (x.readyState !== 4 || done) return;
+          if (x.status === 200) {
+            var j = null; try { j = JSON.parse(x.responseText); } catch (e) {}
+            if (j) { done = true; cb(j); return; }
+          }
+          fail();
+        };
+        x.ontimeout = x.onerror = fail;
+        x.send();
+      } catch (e) { fail(); }
+    })();
+  }
+  function apiUrls(host, path) {
+    var l = ['https://' + host + path];
+    if (location.protocol !== 'https:') l.push('http://' + host + path);
+    return l;
+  }
+  function ymd(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function ymdh(s) { var a = String(s).split('T'), d = ymd(a[0]); d.setHours(parseInt(a[1], 10) || 0); return d; }
+  function arr(o, k, i) { return o && o[k] && o[k][i] != null ? o[k][i] : null; }
+  function normalize(j, city, src, updated) {
+    if (!j || !j.current) return null;
+    var w = { t: updated || new Date().getTime(), city: city, src: src,
+      temp: j.current.temperature_2m, code: j.current.weather_code, day: j.current.is_day,
+      days: [], hours: [], alerts: j.alerts || null, fx: j.fx || null };
+    var dl = j.daily, hr = j.hourly, i;
+    if (dl && dl.time) for (i = 0; i < dl.time.length; i++)
+      w.days.push({ d: dl.time[i], code: arr(dl, 'weather_code', i), max: arr(dl, 'temperature_2m_max', i),
+        min: arr(dl, 'temperature_2m_min', i), prob: arr(dl, 'precipitation_probability_max', i), rain: arr(dl, 'precipitation_sum', i) });
+    if (hr && hr.time) for (i = 0; i < hr.time.length; i++)
+      w.hours.push({ t: hr.time[i], prob: arr(hr, 'precipitation_probability', i), mm: arr(hr, 'precipitation', i),
+        code: arr(hr, 'weather_code', i), gust: arr(hr, 'wind_gusts_10m', i) });
+    return w;
+  }
+
+  /* Alertas: avisos oficiais do INMET + análise da previsão hora a hora (tudo calculado na hora) */
+  function whenTxt(d, now) {
+    var t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    var dd = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(), diff = Math.round((dd - t0) / 86400000);
+    var h = d.getHours() + 'h';
+    if (diff === 0) return 'às ' + h;
+    if (diff === 1) return 'amanhã às ' + h;
+    return DIAS3[d.getDay()].toLowerCase() + ' às ' + h;
+  }
+  function isRain(h) {
+    if (h.mm != null && h.mm >= 0.5) return true;
+    if (h.prob != null) return h.prob >= 50 && (h.code == null || h.code >= 51);
+    return h.code != null && h.code >= 51 && h.code !== 45 && h.code !== 48;
+  }
+  var ALCOR = { 1: '#f1c40f', 2: '#e67e22', 3: '#e74c3c' };
+  function computeAlerts(w) {
+    var now = new Date(), nowS = now.getTime() / 1000, out = [], i, h, d;
+    // 1) oficiais (INMET)
+    if (w.alerts) for (i = 0; i < w.alerts.length && out.length < 2; i++) {
+      var a = w.alerts[i];
+      if (a.fim && a.fim < nowS) continue;
+      var sub = a.inicio && a.inicio > nowS ? 'a partir de ' + whenTxt(new Date(a.inicio * 1000), now).replace('às ', '') :
+        (a.fim ? 'até ' + whenTxt(new Date(a.fim * 1000), now).replace('às ', '') : '');
+      out.push({ ic: '⚠️', txt: a.evento, sub: a.severidade + (sub ? ' · ' + sub : '') + ' · INMET', cor: ALCOR[a.nivel] || ALCOR[1] });
+    }
+    // 2) previsão hora a hora (próximas 12 h)
+    var prox = [];
+    for (i = 0; i < w.hours.length; i++) {
+      d = ymdh(w.hours[i].t);
+      if (d.getTime() + 3600000 > now.getTime() && d.getTime() < now.getTime() + 12 * 3600000) prox.push({ d: d, h: w.hours[i] });
+    }
+    var storm = null, rainNow = prox.length && isRain(prox[0].h), rainAt = null, rainEnd = null, gust = null;
+    for (i = 0; i < prox.length; i++) {
+      h = prox[i].h;
+      if (!storm && h.code != null && h.code >= 95) storm = prox[i];
+      if (!rainAt && isRain(h)) rainAt = prox[i];
+      if (rainNow && !rainEnd && !isRain(h)) rainEnd = prox[i];
+      if (h.gust != null && h.gust >= 55 && (!gust || h.gust > gust.h.gust)) gust = prox[i];
+    }
+    if (storm) out.push({ ic: '⛈', txt: 'Risco de temporal ' + whenTxt(storm.d, now), sub: 'Previsão por hora' });
+    else if (rainNow) out.push({ ic: '🌧', txt: 'Chovendo agora', sub: rainEnd ? 'deve parar perto das ' + rainEnd.d.getHours() + 'h' : 'chuva nas próximas horas' });
+    else if (rainAt) out.push({ ic: '🌧', txt: 'Chuva prevista ' + whenTxt(rainAt.d, now), sub: rainAt.h.prob != null ? 'chance de ' + rainAt.h.prob + '%' : 'previsão por hora' });
+    if (gust) out.push({ ic: '💨', txt: 'Rajadas de até ' + Math.round(gust.h.gust) + ' km/h', sub: whenTxt(gust.d, now) });
+    // 3) amanhã: guarda-chuva, calor, frio
+    var t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), hoje = null, amanha = null;
+    for (i = 0; i < w.days.length; i++) {
+      var dt = ymd(w.days[i].d).getTime();
+      if (dt === t0) hoje = w.days[i]; else if (dt === t0 + 86400000 || (dt > t0 && dt < t0 + 90000000)) amanha = w.days[i];
+    }
+    if (amanha && !storm && !rainAt && now.getHours() >= 16) {
+      var vai = amanha.prob != null ? amanha.prob >= 60 : (amanha.rain != null && amanha.rain >= 2);
+      if (vai) out.push({ ic: '☂️', txt: 'Leve guarda-chuva amanhã', sub: amanha.prob != null ? 'chance de ' + amanha.prob + '%' : Math.round(amanha.rain) + ' mm previstos' });
+    }
+    if (hoje && now.getHours() < 15 && hoje.max >= 34) out.push({ ic: '🥵', txt: 'Calor forte hoje', sub: 'máxima de ' + Math.round(hoje.max) + '°' });
+    else if (amanha && amanha.max >= 34) out.push({ ic: '🥵', txt: 'Calor forte amanhã', sub: 'máxima de ' + Math.round(amanha.max) + '°' });
+    if (amanha && amanha.min <= 3) out.push({ ic: '🥶', txt: 'Risco de geada amanhã cedo', sub: 'mínima de ' + Math.round(amanha.min) + '°' });
+    else if (amanha && amanha.min <= 6) out.push({ ic: '🧥', txt: 'Madrugada fria amanhã', sub: 'mínima de ' + Math.round(amanha.min) + '°' });
+    return out.slice(0, 3);
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+  function renderAlerts(w) {
+    var box = $('alerts'), list = (S.alert && w) ? computeAlerts(w) : [], html = '', i;
+    for (i = 0; i < list.length; i++) {
+      html += '<div class="al"' + (list[i].cor ? ' style="border-left-color:' + list[i].cor + '"' : '') + '>' +
+        '<span class="alIc">' + list[i].ic + '</span><div class="alTx"><b>' + esc(list[i].txt) + '</b><br><span>' +
+        esc(list[i].sub) + '</span></div></div>';
+    }
+    box.innerHTML = html;
+    box.style.display = html ? 'block' : 'none';
+  }
+  function money(v) { return v == null ? '–' : v.toFixed(2).replace('.', ','); }
+  function pct(p) {
+    if (p == null) return '';
+    var up = p > 0, z = p === 0;
+    return ' <span class="pc" style="color:' + (z ? '#bbb' : (up ? '#7dd87d' : '#ff8a80')) + '">' +
+      (z ? '•' : (up ? '▲' : '▼')) + Math.abs(p).toFixed(2).replace('.', ',') + '%</span>';
+  }
+  function renderFx(w) {
+    var fx = w && w.fx, box = $('fx');
+    if (!S.fx || !fx || !fx.usd) { box.style.display = 'none'; return; }
+    box.innerHTML = '<div>💵 Dólar <b class="num">R$ ' + money(fx.usd.bid) + '</b>' + pct(fx.usd.pct) + '</div>' +
+      (fx.eur ? '<div>💶 Euro <b class="num">R$ ' + money(fx.eur.bid) + '</b>' + pct(fx.eur.pct) + '</div>' : '');
+    box.style.display = 'block';
+  }
+
+  var wxTimer = null, lastWx = null;
+  function renderWx(w) {
+    lastWx = w;
+    renderAlerts(w); renderFx(w);
+    if (!S.wx) { $('wx').style.display = 'none'; return; }
+    if (!w) {
+      $('wxCity').textContent = S.city; $('wxIcon').textContent = ''; $('wxTemp').textContent = '';
+      $('wxDesc').textContent = 'Carregando previsão…'; $('wxDays').innerHTML = '';
+      $('wx').style.display = 'block'; return;
+    }
+    var info = WMO[w.code] || ['', ''], icon = info[0];
+    if (w.code <= 1 && !w.day) icon = '🌙';
+    $('wxCity').textContent = w.city;
+    $('wxIcon').textContent = icon;
+    $('wxTemp').textContent = Math.round(w.temp) + '°';
+    var now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), k, rows = '', hoje = null, shown = 0;
+    for (k = 0; k < w.days.length; k++) {
+      var dd = ymd(w.days[k].d), dt = dd.getTime();
+      if (dt === t0) hoje = w.days[k];
+      else if (dt > t0 && shown < 3) {
+        var ic = (WMO[w.days[k].code] || [''])[0];
+        rows += '<tr><td>' + DIAS3[dd.getDay()] + '</td><td>' + ic + '</td><td class="num">' +
+          Math.round(w.days[k].max) + '° / ' + Math.round(w.days[k].min) + '°</td></tr>';
+        shown++;
+      }
+    }
+    $('wxDesc').textContent = info[1] + (hoje ? ' · ' + Math.round(hoje.max) + '° / ' + Math.round(hoje.min) + '°' : '');
+    $('wxDays').innerHTML = rows;
+    $('wx').style.display = 'block';
+  }
+  function wxOk(w) {
+    lsSet('rf_wx2', JSON.stringify(w)); renderWx(w);
+    var u = new Date(w.t);
+    $('wxStatus').textContent = (w.src === 'site' ? 'Previsão do arquivo do site (' + w.city + '), ' : 'Previsão direta, ') +
+      'atualizada às ' + pad(u.getHours()) + ':' + pad(u.getMinutes()) + '.';
+    wxTimer = setTimeout(loadWx, 15 * 60000);
+  }
+  function loadWx() {
+    clearTimeout(wxTimer);
+    if (!S.wx && !S.alert && !S.fx) { renderWx(null); return; }
+    var cached = null;
+    try { cached = JSON.parse(lsGet('rf_wx2') || 'null'); } catch (e) {}
+    if (!lastWx && cached && cached.days && new Date().getTime() - cached.t < 12 * 3600000) renderWx(cached);
+    else if (!lastWx) renderWx(null);
+    xhrJSON(['../weather.json?t=' + new Date().getTime()], 15000, function (f) {
+      var w = f ? normalize(f, f.city || 'Previsão', 'site', f.updated ? f.updated * 1000 : null) : null;
+      if (w && new Date().getTime() - w.t < 12 * 3600000) { wxOk(w); return; }
+      var path = '/v1/forecast?latitude=' + S.lat + '&longitude=' + S.lon +
+        '&current=temperature_2m,weather_code,is_day&hourly=precipitation_probability,precipitation,weather_code,wind_gusts_10m&forecast_hours=36' +
+        '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum&timezone=auto&forecast_days=4';
+      xhrJSON(apiUrls('api.open-meteo.com', path), 10000, function (j) {
+        var w2 = normalize(j, S.city, 'direto');
+        if (w2) { if (w && w.fx) w2.fx = w.fx; wxOk(w2); return; }
+        if (!lastWx) $('wxDesc').textContent = 'Previsão indisponível';
+        $('wxStatus').textContent = 'Não foi possível atualizar a previsão. Tentando de novo em 5 min.';
+        wxTimer = setTimeout(loadWx, 5 * 60000);
+      });
+    });
+  }
+  function searchCity() {
+    var q = $('city').value.replace(/^\s+|\s+$/g, '');
+    if (!q) return;
+    var box = $('cityRes'); box.innerHTML = '<p class="small">Buscando…</p>';
+    xhrJSON(apiUrls('geocoding-api.open-meteo.com', '/v1/search?count=5&language=pt&format=json&name=' + encodeURIComponent(q)), 15000, function (j) {
+      box.innerHTML = '';
+      if (!j || !j.results || !j.results.length) {
+        box.innerHTML = '<p class="small">Não foi possível buscar. Neste iPad a previsão vem do arquivo do site.</p>'; return;
+      }
+      for (var i = 0; i < j.results.length; i++) (function (r) {
+        var b = document.createElement('button'); b.className = 'btn ghost';
+        b.textContent = r.name + (r.admin1 ? ', ' + r.admin1 : '') + (r.country ? ' (' + r.country + ')' : '');
+        b.onclick = function () {
+          S.lat = Math.round(r.latitude * 1e4) / 1e4; S.lon = Math.round(r.longitude * 1e4) / 1e4; S.city = r.name;
+          saveSettings(); box.innerHTML = ''; $('city').value = ''; $('cityName').textContent = S.city; loadWx();
+        };
+        box.appendChild(b);
+      })(j.results[i]);
+    });
+  }
+
+  /* ---------- Painel de ajustes ---------- */
+  var panelOpen = false;
+  function show(id, on) { $(id).style.display = on ? 'block' : 'none'; }
+  function applyLook() {
+    $('stage').className = (S.fade == 1 ? 'fade' : '') + (S.fit === 'cover' ? ' cover' : '');
+    document.body.className = S.theme === 'minimal' ? 'minimal' : '';
+    show('clock', S.clock); show('wday', S.date); show('date', S.date);
+    show('greet', S.greet); show('calBox', S.cal);
+    show('shadeT', S.greet || S.cd || S.wx || S.fx); show('shadeB', S.clock || S.date || S.cal);
+    lastMin = -1; lastDay = '';
+  }
+  function updateCount() {
+    $('count').textContent = ids.length + (ids.length === 1 ? ' foto salva' : ' fotos salvas') +
+      (DB ? '' : ' (modo limitado: cabem poucas fotos)');
+  }
+  var CHECKS = { sClock: 'clock', sSecs: 'secs', s24: 'h24', sDate: 'date', sGreet: 'greet', sCal: 'cal',
+    sWx: 'wx', sAlert: 'alert', sFx: 'fx', sCd: 'cd', sNight: 'night' };
+  function openPanel() {
+    var k;
+    $('sInterval').value = String(S.interval); $('sFade').value = String(S.fade); $('sFit').value = S.fit;
+    $('sShuffle').value = String(S.shuffle); $('sTheme').value = S.theme;
+    for (k in CHECKS) $(k).checked = !!S[CHECKS[k]];
+    $('sCdName').value = S.cdName; $('sCdDate').value = S.cdDate;
+    $('sNightFrom').value = S.nightFrom; $('sNightTo').value = S.nightTo; $('cityName').textContent = S.city;
+    updateCount();
+    $('panel').style.display = 'block'; panelOpen = true;
+  }
+  function closePanel() {
+    var oldShuffle = S.shuffle, oldWx = S.wx, oldAlert = S.alert, oldFx = S.fx, k;
+    S.interval = +$('sInterval').value; S.fade = +$('sFade').value; S.fit = $('sFit').value;
+    S.shuffle = +$('sShuffle').value; S.theme = $('sTheme').value;
+    for (k in CHECKS) S[CHECKS[k]] = $(k).checked;
+    S.cdName = $('sCdName').value.replace(/^\s+|\s+$/g, '') || 'o evento';
+    S.cdDate = $('sCdDate').value.replace(/\s/g, '');
+    S.nightFrom = Math.max(0, Math.min(23, parseInt($('sNightFrom').value, 10) || 0));
+    S.nightTo = Math.max(0, Math.min(23, parseInt($('sNightTo').value, 10) || 0));
+    saveSettings(); applyLook(); tick();
+    if (S.wx !== oldWx || S.alert !== oldAlert || S.fx !== oldFx) loadWx(); else renderWx(lastWx);
+    if (S.shuffle !== oldShuffle) buildOrder();
+    $('panel').style.display = 'none'; panelOpen = false;
+    if (!ids.length) $('empty').style.display = 'block';
+    schedule();
+  }
+
+  /* ---------- Toque: tocar abre ajustes, deslizar troca a foto ---------- */
+  var tx0 = 0, ty0 = 0, moved = false;
+  var BG = { la: 1, lb: 1, stage: 1, night: 1, shadeT: 1, shadeB: 1 };
+  document.addEventListener('touchstart', function (e) {
+    var t = e.touches[0]; tx0 = t.clientX; ty0 = t.clientY; moved = false;
+  }, false);
+  document.addEventListener('touchmove', function (e) {
+    moved = true;
+    if (!panelOpen) e.preventDefault();
+  }, false);
+  document.body.addEventListener('touchend', function (e) {
+    if (panelOpen || $('busy').style.display === 'block') return;
+    var tgt = e.target;
+    if (!BG[tgt.id] && tgt.tagName !== 'BODY') return;
+    var t = e.changedTouches[0], dx = t.clientX - tx0, dy = t.clientY - ty0;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) { showNext(dx < 0 ? 1 : -1); return; }
+    if (!moved || (Math.abs(dx) < 12 && Math.abs(dy) < 12)) { e.preventDefault(); if (ids.length) openPanel(); }
+  }, false);
+  $('stage').addEventListener('click', function () { if (!panelOpen && ids.length) openPanel(); }, false);
+
+  $('file').addEventListener('change', function () { if (panelOpen) closePanel(); importFiles(this.files || []); }, false);
+  $('close').addEventListener('click', closePanel, false);
+  $('citySearch').addEventListener('click', searchCity, false);
+  $('city').addEventListener('keydown', function (e) { if (e.keyCode === 13) { e.preventDefault(); searchCity(); } }, false);
+  $('geo').addEventListener('click', function () {
+    if (!navigator.geolocation) { $('wxStatus').textContent = 'Localização indisponível.'; return; }
+    $('wxStatus').textContent = 'Obtendo localização…';
+    navigator.geolocation.getCurrentPosition(function (p) {
+      S.lat = Math.round(p.coords.latitude * 1e4) / 1e4; S.lon = Math.round(p.coords.longitude * 1e4) / 1e4;
+      S.city = 'Minha localização'; saveSettings(); $('cityName').textContent = S.city; loadWx();
+    }, function () { $('wxStatus').textContent = 'Não foi possível obter a localização. Busque pelo nome da cidade.'; },
+    { timeout: 15000, maximumAge: 3600000 });
+  }, false);
+  $('clearAll').addEventListener('click', function () {
+    if (!window.confirm('Apagar todas as fotos deste iPad?')) return;
+    clearPhotos(function () {
+      stopTimer(); order = []; la.style.backgroundImage = lb.style.backgroundImage = 'none';
+      la.style.opacity = lb.style.opacity = 0; updateCount();
+    });
+  }, false);
+
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) { lastMin = -1; tick(); loadWx(); }
+  }, false);
+
+  try {
+    if (window.applicationCache) {
+      applicationCache.addEventListener('updateready', function () {
+        try { applicationCache.swapCache(); } catch (e) {}
+        location.reload();
+      }, false);
+    }
+  } catch (e) {}
+
+  /* ---------- Início ---------- */
+  applyLook(); tick(); loadWx();
+  dbOpen(function () {
+    loadIds(function () {
+      updateCount();
+      if (ids.length) { buildOrder(); showNext(0); }
+      else $('empty').style.display = 'block';
+    });
+  });
+})();
+</script>
+</body>
+</html>

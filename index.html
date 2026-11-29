@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR" manifest="portaretrato.appcache">
+<html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <title>Porta-Retrato</title>
@@ -180,6 +180,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
   <div id="cityRes"></div>
   <button class="btn ghost" id="geo">Usar minha localização</button>
   <div class="small" id="wxStatus"></div>
+  <div class="small" id="diag" style="margin-top:4px"></div>
 
   <h3>Modo noite</h3>
   <label class="row">Escurecer e pausar <input type="checkbox" id="sNight"></label>
@@ -235,7 +236,17 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
     } catch (e) { fin(); }
   }
   function store(mode) { return DB.transaction(['photos'], mode).objectStore('photos'); }
+  var RESERVA = new Array(160001).join('r');   // ~160 mil caracteres livres para ajustes e previsão
+  function temReserva() {
+    try { localStorage.setItem('rf_probe', RESERVA); localStorage.removeItem('rf_probe'); return true; }
+    catch (e) { try { localStorage.removeItem('rf_probe'); } catch (e2) {} return false; }
+  }
   function putPhoto(id, data, cb) {
+    if (!DB) {
+      if (!lsSet('rf_p_' + id, data)) { cb(false); return; }
+      if (!temReserva()) { lsDel('rf_p_' + id); cb(false); return; }
+      cb(true); return;
+    }
     if (DB) {
       try {
         var t = DB.transaction(['photos'], 'readwrite');
@@ -243,7 +254,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
         t.oncomplete = function () { cb(true); };
         t.onerror = t.onabort = function () { cb(false); };
       } catch (e) { cb(false); }
-    } else cb(lsSet('rf_p_' + id, data));
+    }
   }
   function getPhoto(id, cb) {
     if (DB) {
@@ -340,7 +351,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
         var sq = /jpe?g/i.test(file.type) ? squashRatio(img, ih) : 1;
         x.drawImage(img, 0, 0, w, h / sq);
         var data = null;
-        try { data = c.toDataURL('image/jpeg', 0.78); } catch (e) {}
+        try { data = c.toDataURL('image/jpeg', DB ? 0.78 : 0.55); } catch (e) {}
         c.width = c.height = 0; URLo.revokeObjectURL(url);
         img.onload = img.onerror = null; img.src = '';
         cb(data);
@@ -351,6 +362,35 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
     fr.onerror = function () { cb(null); };
     fr.readAsArrayBuffer(file.slice(0, 131072));
   }
+  // No modo limitado, recomprime as fotos antigas (grandes) para liberar espaço. Roda uma vez, devagar.
+  function encolherFotos(cb) {
+    if (DB || !ids.length) { cb(); return; }
+    var i = 0, mudou = 0;
+    function prox() {
+      if (i >= ids.length) { if (mudou) diag('Fotos antigas reduzidas: ' + mudou + '.'); cb(); return; }
+      var id = ids[i++], data = lsGet('rf_p_' + id);
+      if (!data || data.length < 150000) { setTimeout(prox, 10); return; }
+      var img = new Image();
+      img.onload = function () {
+        var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height, sc = Math.min(1, 1024 / Math.max(w, h));
+        var c = document.createElement('canvas'); c.width = Math.round(w * sc); c.height = Math.round(h * sc);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        var nova = null; try { nova = c.toDataURL('image/jpeg', 0.55); } catch (e) {}
+        c.width = c.height = 0; img.onload = img.onerror = null; img.src = '';
+        if (nova && nova.length < data.length) {
+          if (!lsSet('rf_p_' + id, nova)) { lsDel('rf_p_' + id); if (!lsSet('rf_p_' + id, nova)) lsSet('rf_p_' + id, data); }
+          mudou++;
+        }
+        setTimeout(prox, 60);
+      };
+      img.onerror = function () { setTimeout(prox, 10); };
+      img.src = data;
+    }
+    prox();
+  }
+  var diagTxt = [];
+  function diag(t) { diagTxt.push(t); if (diagTxt.length > 4) diagTxt.shift(); var el = $('diag'); if (el) el.textContent = diagTxt.join(' '); }
+
   function alertMsg(t) { setTimeout(function () { window.alert(t); }, 50); }
   function importFiles(files) {
     var list = [], i, ok = 0, fail = 0, full = false;
@@ -361,7 +401,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
     function step(n) {
       if (n >= list.length || full) {
         busy.style.display = 'none'; saveIds(); buildOrder(); updateCount();
-        if (full) alertMsg('Espaço cheio: ' + ok + ' fotos salvas. Apague algumas para adicionar mais.');
+        if (full) alertMsg('Espaço cheio: ' + ok + ' fotos novas salvas. Para adicionar mais, apague algumas (ou use pelo Safari, que comporta muito mais).');
         else if (fail) alertMsg(ok + ' fotos salvas, ' + fail + ' não puderam ser lidas.');
         if (ids.length) { $('empty').style.display = 'none'; showNext(0); }
         $('file').value = '';
@@ -434,8 +474,9 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
     var t = Date.parse(hd || '');
     if (isNaN(t)) return;
     var sk = t - new Date().getTime();
-    skew = Math.abs(sk) > 20000 ? sk : 0;   // só corrige diferenças reais (> 20 s)
-    lsSet('rf_skew', String(skew));
+    var novo = Math.abs(sk) > 20000 ? sk : 0;   // só corrige diferenças reais (> 20 s)
+    if (Math.abs(novo - skew) > 20000 || (novo === 0 && skew !== 0)) lsSet('rf_skew', String(novo));
+    skew = novo;
   }
 
   /* ---------- Relógio, data, saudação, calendário, contagem ---------- */
@@ -525,7 +566,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
     (function next() {
       if (i >= urls.length) { cb(null); return; }
       var u = urls[i++], x = new XMLHttpRequest(), done = false;
-      var fail = function () { if (!done) { done = true; next(); } };
+      var fail = function (why) { if (!done) { done = true; if (u.indexOf('http') !== 0) lastFileErr = why || 'sem resposta'; next(); } };
       try {
         x.open('GET', u, true);
         x.timeout = timeout;
@@ -535,10 +576,12 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
           if (x.status === 200) {
             var j = null; try { j = JSON.parse(x.responseText); } catch (e) {}
             if (j) { done = true; cb(j); return; }
+            fail('resposta inválida'); return;
           }
-          fail();
+          fail('erro ' + x.status);
         };
-        x.ontimeout = x.onerror = fail;
+        x.ontimeout = function () { fail('demorou demais'); };
+        x.onerror = function () { fail('sem conexão'); };
         x.send();
       } catch (e) { fail(); }
     })();
@@ -651,7 +694,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
     box.style.display = 'block';
   }
 
-  var wxTimer = null, lastWx = null;
+  var wxTimer = null, lastWx = null, lastFileErr = '', wxFails = 0;
   function renderWx(w) {
     lastWx = w;
     renderAlerts(w); renderFx(w);
@@ -697,16 +740,19 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
     else if (!lastWx) renderWx(null);
     xhrJSON(['weather.json?t=' + new Date().getTime()], 15000, function (f) {
       var w = f ? normalize(f, f.city || 'Previsão', 'site', f.updated ? f.updated * 1000 : null) : null;
-      if (w && realNow() - w.t < 12 * 3600000) { wxOk(w); return; }
+      if (w && realNow() - w.t < 12 * 3600000) { wxFails = 0; wxOk(w); return; }
+      if (w) lastFileErr = 'arquivo desatualizado (' + Math.round((realNow() - w.t) / 3600000) + ' h)';
       var path = '/v1/forecast?latitude=' + S.lat + '&longitude=' + S.lon +
         '&current=temperature_2m,weather_code,is_day&hourly=precipitation_probability,precipitation,weather_code,wind_gusts_10m&forecast_hours=36' +
         '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum&timezone=auto&forecast_days=4';
       xhrJSON(apiUrls('api.open-meteo.com', path), 10000, function (j) {
         var w2 = normalize(j, S.city, 'direto');
-        if (w2) { if (w && w.fx) w2.fx = w.fx; wxOk(w2); return; }
+        if (w2) { if (w && w.fx) w2.fx = w.fx; wxFails = 0; wxOk(w2); return; }
+        wxFails++;
+        var espera = wxFails < 4 ? 1 : 5;
         if (!lastWx) $('wxDesc').textContent = 'Previsão indisponível';
-        $('wxStatus').textContent = 'Não foi possível atualizar a previsão. Tentando de novo em 5 min.';
-        wxTimer = setTimeout(loadWx, 5 * 60000);
+        $('wxStatus').textContent = 'Não foi possível atualizar a previsão (' + lastFileErr + '). Tentando de novo em ' + espera + ' min.';
+        wxTimer = setTimeout(loadWx, espera * 60000);
       });
     });
   }
@@ -744,7 +790,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
   }
   function updateCount() {
     $('count').textContent = ids.length + (ids.length === 1 ? ' foto salva' : ' fotos salvas') +
-      (DB ? '' : ' (modo limitado: cabem poucas fotos)');
+      (DB ? '' : ' (modo limitado: fotos menores, cabem umas 20)');
   }
   var CHECKS = { sClock: 'clock', sSecs: 'secs', s24: 'h24', sDate: 'date', sGreet: 'greet', sCal: 'cal',
     sWx: 'wx', sAlert: 'alert', sFx: 'fx', sCd: 'cd', sNight: 'night' };
@@ -820,8 +866,11 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
     if (!document.hidden) { lastMin = -1; tick(); loadWx(); }
   }, false);
 
+  // A cópia offline (AppCache) foi removida: no iOS 9 ela travava o atalho a cada atualização.
+  // Quando o iPad perceber que ela não existe mais, recarrega uma vez para usar só a versão online.
   try {
     if (window.applicationCache) {
+      applicationCache.addEventListener('obsolete', function () { location.reload(); }, false);
       applicationCache.addEventListener('updateready', function () {
         try { applicationCache.swapCache(); } catch (e) {}
         location.reload();
@@ -836,6 +885,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
       updateCount();
       if (ids.length) { buildOrder(); showNext(0); }
       else $('empty').style.display = 'block';
+      if (!DB) { diag('Modo limitado (sem banco de fotos).'); encolherFotos(function () { if (!temReserva()) diag('Memória cheia.'); }); }
     });
   });
 })();
