@@ -268,7 +268,17 @@ def main():
         data["alerts_updated"] = old.get("alerts_updated")
 
     fx = retry(awesome) or retry(erapi)
+    # referência para a variação do dia: último valor de ontem (quando a fonte não informa)
+    hoje = datetime.now(TZ).strftime("%Y-%m-%d")
+    ref = old.get("fx_ref")
+    if not ref or ref.get("day") != hoje:
+        base = old.get("fx") or fx or {}
+        ref = {"day": hoje, "usd": (base.get("usd") or {}).get("bid"), "eur": (base.get("eur") or {}).get("bid")}
+    data["fx_ref"] = ref
     if fx:
+        for k in ("usd", "eur"):
+            if fx.get(k) and fx[k].get("pct") is None and ref.get(k):
+                fx[k]["pct"] = round((fx[k]["bid"] - ref[k]) / ref[k] * 100, 2)
         fx["updated"] = int(time.time())
         data["fx"] = fx
     elif old.get("fx"):
