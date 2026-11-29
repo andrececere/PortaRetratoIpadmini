@@ -10,6 +10,7 @@ on:
   push:
     paths:
       - ".github/workflows/tempo.yml"
+      - "scripts/tempo.py"
 
 permissions:
   contents: write
@@ -26,20 +27,16 @@ env:
 jobs:
   atualizar:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - name: Buscar previsão
-        run: |
-          set -e
-          URL="https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=America%2FSao_Paulo&forecast_days=5"
-          curl -sf --retry 3 --max-time 30 "$URL" -o raw.json
-          jq -c --arg city "$CIDADE" '{city:$city, updated:(now|floor), current:{temperature_2m:.current.temperature_2m, weather_code:.current.weather_code, is_day:.current.is_day}, daily}' raw.json > weather.json
-          rm raw.json
-          cat weather.json
+        run: python3 scripts/tempo.py
       - name: Salvar no site
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          [ -f weather.json ] || exit 0
           git add weather.json
           git commit -m "Atualiza previsão do tempo" || exit 0
           git pull --rebase -q || true
