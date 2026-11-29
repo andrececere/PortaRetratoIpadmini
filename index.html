@@ -157,6 +157,10 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
   <label class="row">Relógio <input type="checkbox" id="sClock"></label>
   <label class="row">Segundos <input type="checkbox" id="sSecs"></label>
   <label class="row">Formato 24 h <input type="checkbox" id="s24"></label>
+  <label class="row">Fuso horário
+    <select id="sTz"><option value="-3">Brasília (UTC-3)</option><option value="-4">Amazonas (UTC-4)</option>
+      <option value="-5">Acre (UTC-5)</option><option value="-2">Noronha (UTC-2)</option>
+      <option value="auto">Do iPad</option></select></label>
   <label class="row">Dia e data <input type="checkbox" id="sDate"></label>
   <label class="row">Saudação (Bom dia…) <input type="checkbox" id="sGreet"></label>
   <label class="row">Calendário do mês <input type="checkbox" id="sCal"></label>
@@ -201,7 +205,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
   var DEF = { interval: 15, fade: 1, fit: 'contain', shuffle: 1, theme: 'cards',
     clock: true, secs: true, h24: true, date: true, greet: true, cal: true, wx: true, alert: true, fx: true,
     cd: true, cdName: 'o Natal', cdDate: '25/12',
-    lat: -31.7654, lon: -52.3376, city: 'Pelotas', night: false, nightFrom: 23, nightTo: 7 };
+    lat: -31.7654, lon: -52.3376, city: 'Pelotas', tz: '-3', night: false, nightFrom: 23, nightTo: 7 };
   var S = {};
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
@@ -413,6 +417,27 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
     });
   }
 
+  /* ---------- Hora confiável ----------
+     O iOS 9 ainda aplica o antigo horário de verão do Brasil (1 h adiantado entre nov e fev).
+     Por isso a hora vem do servidor (cabeçalho Date do GitHub) e o fuso é fixo (Brasília = UTC-3). */
+  var skew = 0;
+  try { skew = parseInt(lsGet('rf_skew') || '0', 10) || 0; } catch (e) {}
+  function realNow() { return new Date().getTime() + skew; }
+  // devolve um Date cujos getHours/getDate... mostram a hora "de parede" no fuso escolhido
+  function toWall(ms) {
+    if (S.tz === 'auto') return new Date(ms);
+    var u = new Date(ms + parseFloat(S.tz) * 3600000);
+    return new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate(), u.getUTCHours(), u.getUTCMinutes(), u.getUTCSeconds(), u.getUTCMilliseconds());
+  }
+  function bnow() { return toWall(realNow()); }
+  function setSkewFromHeader(hd) {
+    var t = Date.parse(hd || '');
+    if (isNaN(t)) return;
+    var sk = t - new Date().getTime();
+    skew = Math.abs(sk) > 20000 ? sk : 0;   // só corrige diferenças reais (> 20 s)
+    lsSet('rf_skew', String(skew));
+  }
+
   /* ---------- Relógio, data, saudação, calendário, contagem ---------- */
   var DIAS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
   var DIAS3 = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -422,7 +447,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
   var clockTimer = null, lastMin = -1, lastDay = '';
 
   function tick() {
-    var d = new Date(), h = d.getHours(), m = d.getMinutes(), s = d.getSeconds();
+    var d = bnow(), h = d.getHours(), m = d.getMinutes(), s = d.getSeconds();
     if (m !== lastMin) { lastMin = m; minuteUpdate(d); }
     if (S.secs) { var el = $('secs'); if (el) el.textContent = pad(s); }
     clearTimeout(clockTimer);
@@ -506,6 +531,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
         x.timeout = timeout;
         x.onreadystatechange = function () {
           if (x.readyState !== 4 || done) return;
+          if (u.indexOf('http') !== 0) { try { setSkewFromHeader(x.getResponseHeader('Date')); } catch (e) {} }
           if (x.status === 200) {
             var j = null; try { j = JSON.parse(x.responseText); } catch (e) {}
             if (j) { done = true; cb(j); return; }
@@ -527,7 +553,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
   function arr(o, k, i) { return o && o[k] && o[k][i] != null ? o[k][i] : null; }
   function normalize(j, city, src, updated) {
     if (!j || !j.current) return null;
-    var w = { t: updated || new Date().getTime(), city: city, src: src,
+    var w = { t: updated || realNow(), city: city, src: src,
       temp: j.current.temperature_2m, code: j.current.weather_code, day: j.current.is_day,
       days: [], hours: [], alerts: j.alerts || null, fx: j.fx || null };
     var dl = j.daily, hr = j.hourly, i;
@@ -556,13 +582,13 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
   }
   var ALCOR = { 1: '#f1c40f', 2: '#e67e22', 3: '#e74c3c' };
   function computeAlerts(w) {
-    var now = new Date(), nowS = now.getTime() / 1000, out = [], i, h, d;
+    var now = bnow(), nowS = realNow() / 1000, out = [], i, h, d;
     // 1) oficiais (INMET)
     if (w.alerts) for (i = 0; i < w.alerts.length && out.length < 2; i++) {
       var a = w.alerts[i];
       if (a.fim && a.fim < nowS) continue;
-      var sub = a.inicio && a.inicio > nowS ? 'a partir de ' + whenTxt(new Date(a.inicio * 1000), now).replace('às ', '') :
-        (a.fim ? 'até ' + whenTxt(new Date(a.fim * 1000), now).replace('às ', '') : '');
+      var sub = a.inicio && a.inicio > nowS ? 'a partir de ' + whenTxt(toWall(a.inicio * 1000), now).replace('às ', '') :
+        (a.fim ? 'até ' + whenTxt(toWall(a.fim * 1000), now).replace('às ', '') : '');
       out.push({ ic: '⚠️', txt: a.evento, sub: a.severidade + (sub ? ' · ' + sub : '') + ' · INMET', cor: ALCOR[a.nivel] || ALCOR[1] });
     }
     // 2) previsão hora a hora (próximas 12 h)
@@ -640,7 +666,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
     $('wxCity').textContent = w.city;
     $('wxIcon').textContent = icon;
     $('wxTemp').textContent = Math.round(w.temp) + '°';
-    var now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), k, rows = '', hoje = null, shown = 0;
+    var now = bnow(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), k, rows = '', hoje = null, shown = 0;
     for (k = 0; k < w.days.length; k++) {
       var dd = ymd(w.days[k].d), dt = dd.getTime();
       if (dt === t0) hoje = w.days[k];
@@ -657,7 +683,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
   }
   function wxOk(w) {
     lsSet('rf_wx2', JSON.stringify(w)); renderWx(w);
-    var u = new Date(w.t);
+    var u = toWall(w.t);
     $('wxStatus').textContent = (w.src === 'site' ? 'Previsão do arquivo do site (' + w.city + '), ' : 'Previsão direta, ') +
       'atualizada às ' + pad(u.getHours()) + ':' + pad(u.getMinutes()) + '.';
     wxTimer = setTimeout(loadWx, 15 * 60000);
@@ -667,11 +693,11 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
     if (!S.wx && !S.alert && !S.fx) { renderWx(null); return; }
     var cached = null;
     try { cached = JSON.parse(lsGet('rf_wx2') || 'null'); } catch (e) {}
-    if (!lastWx && cached && cached.days && new Date().getTime() - cached.t < 12 * 3600000) renderWx(cached);
+    if (!lastWx && cached && cached.days && realNow() - cached.t < 12 * 3600000) renderWx(cached);
     else if (!lastWx) renderWx(null);
     xhrJSON(['weather.json?t=' + new Date().getTime()], 15000, function (f) {
       var w = f ? normalize(f, f.city || 'Previsão', 'site', f.updated ? f.updated * 1000 : null) : null;
-      if (w && new Date().getTime() - w.t < 12 * 3600000) { wxOk(w); return; }
+      if (w && realNow() - w.t < 12 * 3600000) { wxOk(w); return; }
       var path = '/v1/forecast?latitude=' + S.lat + '&longitude=' + S.lon +
         '&current=temperature_2m,weather_code,is_day&hourly=precipitation_probability,precipitation,weather_code,wind_gusts_10m&forecast_hours=36' +
         '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum&timezone=auto&forecast_days=4';
@@ -725,7 +751,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
   function openPanel() {
     var k;
     $('sInterval').value = String(S.interval); $('sFade').value = String(S.fade); $('sFit').value = S.fit;
-    $('sShuffle').value = String(S.shuffle); $('sTheme').value = S.theme;
+    $('sShuffle').value = String(S.shuffle); $('sTheme').value = S.theme; $('sTz').value = S.tz;
     for (k in CHECKS) $(k).checked = !!S[CHECKS[k]];
     $('sCdName').value = S.cdName; $('sCdDate').value = S.cdDate;
     $('sNightFrom').value = S.nightFrom; $('sNightTo').value = S.nightTo; $('cityName').textContent = S.city;
@@ -735,7 +761,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
   function closePanel() {
     var oldShuffle = S.shuffle, oldWx = S.wx, oldAlert = S.alert, oldFx = S.fx, k;
     S.interval = +$('sInterval').value; S.fade = +$('sFade').value; S.fit = $('sFit').value;
-    S.shuffle = +$('sShuffle').value; S.theme = $('sTheme').value;
+    S.shuffle = +$('sShuffle').value; S.theme = $('sTheme').value; S.tz = $('sTz').value;
     for (k in CHECKS) S[CHECKS[k]] = $(k).checked;
     S.cdName = $('sCdName').value.replace(/^\s+|\s+$/g, '') || 'o evento';
     S.cdDate = $('sCdDate').value.replace(/\s/g, '');
