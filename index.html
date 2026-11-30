@@ -87,6 +87,37 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
 #city{width:62%;font-size:16px;padding:6px}
 #cityRes .btn{display:block;text-align:left;margin:6px 0}
 .small{font-size:14px;color:#999;line-height:1.45}
+
+/* ---------- Rádio, podcast e notícias ---------- */
+#mPill{position:absolute;top:24px;left:50%;-webkit-transform:translateX(-50%);transform:translateX(-50%);
+  background:rgba(35,28,24,.6);border-radius:24px;height:44px;line-height:44px;padding:0 18px 0 6px;white-space:nowrap;
+  max-width:340px;overflow:hidden;text-overflow:ellipsis;font-size:16px;z-index:5}
+#mPill b{display:inline-block;width:34px;height:34px;line-height:34px;margin:5px 8px 0 0;border-radius:17px;background:#fff;
+  color:#2a1d12;text-align:center;font-size:14px;vertical-align:top}
+#mPill span{opacity:.92}
+#mDrawer{position:absolute;top:0;left:0;bottom:0;width:380px;max-width:100%;background:#14110f;display:none;z-index:20}
+#mDrawer .mh{height:58px;line-height:58px;padding:0 14px;border-bottom:1px solid rgba(255,255,255,.08)}
+.mt{display:inline-block;font-size:18px;opacity:.55;margin-right:18px}
+.mt.on{opacity:1;font-weight:bold}
+#mClose{float:right;background:none;border:0;color:#fff;font-size:22px;margin-top:12px}
+#mq{width:100%;box-sizing:border-box;font-size:16px;padding:10px 12px;border-radius:10px;border:0;background:#2a2522;color:#fff;-webkit-appearance:none}
+.mtop{padding:10px 14px 0}
+.mc{display:inline-block;padding:7px 12px;border-radius:16px;background:#2a2522;font-size:14px;margin:8px 6px 0 0}
+.mc.on{background:#f2a654;color:#2a1d12}
+#mList{position:absolute;top:150px;left:0;right:0;bottom:0;overflow-y:scroll;-webkit-overflow-scrolling:touch;padding:0 14px}
+.mr{position:relative;height:58px;border-bottom:1px solid rgba(255,255,255,.06);padding-right:44px}
+.mr .t{padding-top:10px;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mr .s{font-size:12px;opacity:.6;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mr .f{position:absolute;right:0;top:8px;width:40px;height:40px;background:none;border:0;color:#6a625c;font-size:22px}
+.mr .f.on{color:#f2c94c}
+.mr.on .t{color:#f2a654}
+.mmsg{padding:18px 4px;font-size:15px;opacity:.7;line-height:1.4}
+#tk{position:absolute;left:0;right:0;bottom:0;height:34px;line-height:34px;background:rgba(0,0,0,.45);font-size:15px;
+  padding:0 28px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:none;pointer-events:none}
+#tkTxt{-webkit-transition:opacity .6s;transition:opacity .6s}
+#tk i{font-style:normal;color:#f2a654;margin-right:8px}
+.tkon #bl{bottom:50px}
+.tkon #br{bottom:52px}
 </style>
 </head>
 <body>
@@ -126,6 +157,14 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
   <label for="file" class="btn" onclick="">Adicionar fotos</label>
 </div>
 
+<div id="mPill" style="display:none"><b id="mpBtn">&#9654;</b><span id="mpTxt">Rádio</span></div>
+<div id="tk"><span id="tkTxt"></span></div>
+<div id="mDrawer">
+  <div class="mh"><span class="mt on" data-t="r">Rádios</span><span class="mt" data-t="p">Podcasts</span><button id="mClose">&#10005;</button></div>
+  <div class="mtop"><input id="mq" type="search" placeholder="Buscar" autocomplete="off" autocorrect="off"><div id="mChips"></div></div>
+  <div id="mList"></div>
+</div>
+<audio id="au" preload="none"></audio>
 <input type="file" id="file" accept="image/*" multiple>
 <div id="busy"></div>
 
@@ -182,6 +221,13 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
   <label class="row">Das <input type="number" id="sNightFrom" min="0" max="23"></label>
   <label class="row">Até <input type="number" id="sNightTo" min="0" max="23"></label>
 
+  <h3>Rádio e notícias</h3>
+  <label class="row">Mostrar rádio e podcast <input type="checkbox" id="sMusic"></label>
+  <label class="row">Notícias embaixo <input type="checkbox" id="sNews"></label>
+  <div class="small">As notícias usam o mesmo serviço do Google da Central. Cole a chave (e o endereço, se for outro serviço):</div>
+  <div style="margin-top:8px"><input id="sKey" type="text" placeholder="Chave de acesso" autocomplete="off" autocorrect="off" autocapitalize="off"></div>
+  <div style="margin-top:8px"><input id="sProxy" type="text" placeholder="Endereço do serviço (opcional)" autocomplete="off" autocorrect="off" autocapitalize="off"></div>
+
   <h3>Dicas</h3>
   <p class="small">• Toque na foto para abrir os ajustes. Deslize para os lados para trocar de foto.<br>
   • Compartilhar &rarr; “Adicionar à Tela de Início” para abrir em tela cheia.<br>
@@ -201,7 +247,8 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
   var DEF = { interval: 15, fade: 1, fit: 'contain', shuffle: 1, theme: 'cards',
     clock: true, secs: true, h24: true, date: true, greet: true, cal: true, wx: true, alert: true, fx: true,
     cd: true, cdName: 'o Natal', cdDate: '25/12',
-    lat: -31.7654, lon: -52.3376, city: 'Pelotas', night: false, nightFrom: 23, nightTo: 7 };
+    lat: -31.7654, lon: -52.3376, city: 'Pelotas', night: false, nightFrom: 23, nightTo: 7,
+    music: true, news: true, key: '', proxy: '' };
   var S = {};
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
@@ -721,7 +768,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
       (DB ? '' : ' (modo limitado: cabem poucas fotos)');
   }
   var CHECKS = { sClock: 'clock', sSecs: 'secs', s24: 'h24', sDate: 'date', sGreet: 'greet', sCal: 'cal',
-    sWx: 'wx', sAlert: 'alert', sFx: 'fx', sCd: 'cd', sNight: 'night' };
+    sWx: 'wx', sAlert: 'alert', sFx: 'fx', sCd: 'cd', sNight: 'night', sMusic: 'music', sNews: 'news' };
   function openPanel() {
     var k;
     $('sInterval').value = String(S.interval); $('sFade').value = String(S.fade); $('sFit').value = S.fit;
@@ -729,6 +776,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
     for (k in CHECKS) $(k).checked = !!S[CHECKS[k]];
     $('sCdName').value = S.cdName; $('sCdDate').value = S.cdDate;
     $('sNightFrom').value = S.nightFrom; $('sNightTo').value = S.nightTo; $('cityName').textContent = S.city;
+    $('sKey').value = S.key || ''; $('sProxy').value = S.proxy || '';
     updateCount();
     $('panel').style.display = 'block'; panelOpen = true;
   }
@@ -741,7 +789,9 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
     S.cdDate = $('sCdDate').value.replace(/\s/g, '');
     S.nightFrom = Math.max(0, Math.min(23, parseInt($('sNightFrom').value, 10) || 0));
     S.nightTo = Math.max(0, Math.min(23, parseInt($('sNightTo').value, 10) || 0));
-    saveSettings(); applyLook(); tick();
+    var oldNews = [S.news, S.key, S.proxy].join('|');
+    S.key = $('sKey').value.replace(/\s/g, ''); S.proxy = $('sProxy').value.replace(/\s/g, '');
+    saveSettings(); applyLook(); tick(); mApply(oldNews !== [S.news, S.key, S.proxy].join('|'));
     if (S.wx !== oldWx || S.alert !== oldAlert || S.fx !== oldFx) loadWx(); else renderWx(lastWx);
     if (S.shuffle !== oldShuffle) buildOrder();
     $('panel').style.display = 'none'; panelOpen = false;
@@ -757,10 +807,10 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
   }, false);
   document.addEventListener('touchmove', function (e) {
     moved = true;
-    if (!panelOpen) e.preventDefault();
+    if (!panelOpen && !mOpen) e.preventDefault();
   }, false);
   document.body.addEventListener('touchend', function (e) {
-    if (panelOpen || $('busy').style.display === 'block') return;
+    if (panelOpen || mOpen || $('busy').style.display === 'block') return;
     var tgt = e.target;
     if (!BG[tgt.id] && tgt.tagName !== 'BODY') return;
     var t = e.changedTouches[0], dx = t.clientX - tx0, dy = t.clientY - ty0;
@@ -803,8 +853,199 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
     }
   } catch (e) {}
 
+  /* ---------- Rádio, podcast e notícias ----------
+     Rádios: catálogo da Central (mesmo site), carregado só quando abre a lista.
+     Podcasts: busca da Apple (JSONP). Notícias: serviço do Google (com chave). Nada toca sozinho. */
+  var PROXY_PADRAO = 'https://script.google.com/macros/s/AKfycbzxJ0ESTxqskm6VpPQ2RCDS3xEeH0IsKBCjG0SpZlCn627k33OiyRErCzQf1U62KXqZlw/exec';
+  var FEEDS = ['https://g1.globo.com/rss/g1/', 'https://g1.globo.com/rss/g1/rs/rio-grande-do-sul/',
+    'https://feeds.folha.uol.com.br/emcimadahora/rss091.xml', 'https://feeds.bbci.co.uk/portuguese/rss.xml', 'https://ge.globo.com/rss/ge/rs/'];
+  var au = $('au'), mOpen = false, mTab = 'r', mFilter = lsGet('rf_mf') || 'zs', radios = null, mView = [], mPods = null, mEps = null;
+  var now = null, want = false, triedHttp = false, jpN = 0;
+  function jget(k, d) { try { var v = JSON.parse(lsGet(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } }
+  function jset(k, v) { lsSet(k, JSON.stringify(v)); }
+  function nrm(t) { return String(t || '').toLowerCase().replace(/[áàâã]/g, 'a').replace(/[éê]/g, 'e').replace(/í/g, 'i').replace(/[óôõ]/g, 'o').replace(/ú/g, 'u').replace(/ç/g, 'c'); }
+  function jsonp(url, timeout, cb) {
+    var name = 'rfjp' + (++jpN), sc = document.createElement('script'), done = false;
+    function fin(j) { if (done) return; done = true; try { delete window[name]; } catch (e) { window[name] = undefined; } if (sc.parentNode) sc.parentNode.removeChild(sc); cb(j); }
+    window[name] = fin; sc.onerror = function () { fin(null); }; setTimeout(function () { fin(null); }, timeout);
+    sc.src = url + (url.indexOf('?') > 0 ? '&' : '?') + 'callback=' + name; document.body.appendChild(sc);
+  }
+  function svc(q) { return (S.proxy || PROXY_PADRAO) + '?k=' + encodeURIComponent(S.key || '') + '&' + q; }
+
+  // --- player ---
+  function pill() {
+    $('mPill').style.display = S.music ? 'block' : 'none';
+    $('mpBtn').innerHTML = want ? '&#10074;&#10074;' : '&#9654;';
+    $('mpTxt').textContent = now ? (now.t === 'r' ? now.st[1] : now.ep.n) : 'Rádio e podcast';
+  }
+  function savePos() {
+    if (!now || now.t !== 'p' || !au.currentTime) return;
+    var pp = jget('rf_ppos', {}); pp[now.ep.id] = Math.floor(au.currentTime); jset('rf_ppos', pp);
+  }
+  function play(item) {
+    savePos(); now = item; want = true; triedHttp = false; jset('rf_last', item);
+    au.src = item.t === 'r' ? item.st[2] : item.ep.u; au.load(); au.play(); pill();
+  }
+  function toggle() {
+    if (!now) { var l = jget('rf_last', null); if (l) play(l); else openM(); return; }
+    if (want) { want = false; au.pause(); savePos(); if (now.t === 'r') { au.src = ''; au.load(); } }
+    else if (now.t === 'r' || !au.src || au.src === location.href) play(now);
+    else { want = true; au.play(); }
+    pill();
+  }
+  au.addEventListener('playing', function () {
+    if (now && now.t === 'p' && now.seek) { try { au.currentTime = now.seek; } catch (e) {} now.seek = 0; }
+  }, false);
+  au.addEventListener('error', function () {
+    if (!want || !now || !au.src || au.src === location.href) return;
+    var src = now.t === 'r' ? now.st[2] : now.ep.u;
+    if (!triedHttp && /^https:/.test(src)) { triedHttp = true; au.src = src.replace(/^https:/, 'http:'); au.load(); au.play(); return; }
+    want = false; pill(); $('mpTxt').textContent = 'Não foi possível tocar';
+  }, false);
+  au.addEventListener('ended', function () { if (now && now.t === 'r' && want) play(now); else { want = false; pill(); } }, false);
+  setInterval(function () { if (want) savePos(); }, 15000);
+  $('mpBtn').addEventListener('click', function (e) { e.stopPropagation(); toggle(); }, false);
+  $('mpTxt').addEventListener('click', function (e) { e.stopPropagation(); openM(); }, false);
+
+  // --- lista (rádios e podcasts) ---
+  function openM() { mOpen = true; $('mDrawer').style.display = 'block'; renderM(); }
+  function closeM() { mOpen = false; $('mDrawer').style.display = 'none'; try { $('mq').blur(); } catch (e) {} }
+  function favs() { return jget('rf_rfav', []); }
+  function isFav(st) { var f = favs(), i; for (i = 0; i < f.length; i++) if (f[i][2] === st[2]) return true; return false; }
+  function chips() {
+    var h = '', i, C = mTab === 'r' ? [['zs', 'Zona Sul RS'], ['rs', 'RS'], ['all', 'Todas'], ['fav', '★']] : [];
+    for (i = 0; i < C.length; i++) h += '<span class="mc' + (mFilter === C[i][0] ? ' on' : '') + '" data-f="' + C[i][0] + '">' + C[i][1] + '</span>';
+    $('mChips').innerHTML = h; $('mList').style.top = mTab === 'r' ? '150px' : '116px';
+  }
+  function row(t, s, attr, fav, on) {
+    return '<div class="mr' + (on ? ' on' : '') + '" ' + attr + '><div class="t">' + esc(t) + '</div><div class="s">' + esc(s) + '</div>' +
+      (fav == null ? '' : '<button class="f' + (fav ? ' on' : '') + '">★</button>') + '</div>';
+  }
+  function renderM() {
+    chips();
+    var q = nrm($('mq').value.replace(/^\s+|\s+$/g, '')), h = '', i, n = 0, st;
+    if (mTab === 'r') {
+      if (mFilter !== 'fav' && !radios) {
+        $('mList').innerHTML = '<div class="mmsg">Carregando rádios…</div>';
+        xhrJSON(['../CentralIpadmini/radios.json', '/CentralIpadmini/radios.json'], 30000, function (j) {
+          radios = j && j.r ? j.r : []; if (mOpen && mTab === 'r') renderM();
+        });
+        return;
+      }
+      var src = mFilter === 'fav' ? favs() : radios;
+      mView = [];
+      for (i = 0; i < src.length && n < 120; i++) {
+        st = src[i];
+        if (mFilter === 'zs' && !(st[6] && st[5] === 'Rio Grande do Sul')) continue;
+        if (mFilter === 'rs' && st[5] !== 'Rio Grande do Sul') continue;
+        if (q && nrm(st[1] + ' ' + st[5] + ' ' + (st[6] || '') + ' ' + st[4]).indexOf(q) < 0) continue;
+        h += row(st[1], [st[6] || st[5], st[4]].filter(Boolean).join(' · '), 'data-i="' + mView.length + '"', isFav(st), now && now.t === 'r' && now.st[2] === st[2]);
+        mView.push(st); n++;
+      }
+      if (!n) h = '<div class="mmsg">' + (mFilter === 'fav' ? 'Toque na ★ de uma rádio para guardar aqui.' : (radios && radios.length ? 'Nenhuma rádio encontrada.' : 'Não foi possível carregar as rádios agora.')) + '</div>';
+    } else if (mEps) {
+      h = row('‹ Voltar', mEps.name, 'data-back="1"');
+      for (i = 0; i < mEps.list.length; i++) h += row(mEps.list[i].n, mEps.list[i].d, 'data-e="' + i + '"', null, now && now.t === 'p' && now.ep.id === mEps.list[i].id);
+      if (!mEps.list.length) h += '<div class="mmsg">Carregando episódios…</div>';
+    } else {
+      var list = mPods || jget('rf_pods', []);
+      for (i = 0; i < list.length; i++) h += row(list[i].name, list[i].artist || '', 'data-p="' + i + '"');
+      if (!list.length) h = '<div class="mmsg">Busque um podcast pelo nome (ex.: Flow, Nerdcast) e toque em buscar.</div>';
+      mView = list;
+    }
+    $('mList').innerHTML = h;
+  }
+  function searchPods() {
+    var q = $('mq').value.replace(/^\s+|\s+$/g, '');
+    if (!q) { mPods = null; renderM(); return; }
+    $('mList').innerHTML = '<div class="mmsg">Buscando…</div>';
+    jsonp('https://itunes.apple.com/search?media=podcast&country=BR&limit=25&term=' + encodeURIComponent(q), 15000, function (j) {
+      mPods = []; var r = (j && j.results) || [], i;
+      for (i = 0; i < r.length; i++) mPods.push({ id: r[i].collectionId, name: r[i].collectionName, artist: r[i].artistName });
+      renderM();
+    });
+  }
+  function openPod(p) {
+    var rec = jget('rf_pods', []).filter(function (x) { return x.id !== p.id; }); rec.unshift(p); jset('rf_pods', rec.slice(0, 8));
+    mEps = { name: p.name, list: [] }; renderM();
+    jsonp('https://itunes.apple.com/lookup?entity=podcastEpisode&country=BR&limit=30&id=' + p.id, 15000, function (j) {
+      var r = (j && j.results) || [], i, d;
+      for (i = 0; i < r.length; i++) if (r[i].episodeUrl) {
+        d = new Date(r[i].releaseDate);
+        mEps.list.push({ id: String(r[i].trackId), n: r[i].trackName, u: r[i].episodeUrl, pod: p.name,
+          d: d.getDate() + '/' + (d.getMonth() + 1) + (r[i].trackTimeMillis ? ' · ' + Math.round(r[i].trackTimeMillis / 60000) + ' min' : '') });
+      }
+      if (mOpen && mEps) renderM();
+    });
+  }
+  $('mList').addEventListener('click', function (e) {
+    var t = e.target, star = t.className && String(t.className).indexOf('f') === 0;
+    while (t && t !== this && !(t.getAttribute && t.className && String(t.className).indexOf('mr') === 0)) t = t.parentNode;
+    if (!t || t === this) return;
+    var a;
+    if ((a = t.getAttribute('data-i')) != null) {
+      var st = mView[+a];
+      if (star) { var f = favs(), k, found = -1; for (k = 0; k < f.length; k++) if (f[k][2] === st[2]) found = k; if (found >= 0) f.splice(found, 1); else f.push(st); jset('rf_rfav', f); renderM(); return; }
+      play({ t: 'r', st: st }); renderM();
+    } else if ((a = t.getAttribute('data-p')) != null) openPod(mView[+a]);
+    else if (t.getAttribute('data-back')) { mEps = null; renderM(); }
+    else if ((a = t.getAttribute('data-e')) != null) {
+      var ep = mEps.list[+a], pp = jget('rf_ppos', {});
+      play({ t: 'p', ep: ep, seek: pp[ep.id] || 0 }); renderM();
+    }
+  }, false);
+  $('mChips').addEventListener('click', function (e) {
+    var f = e.target.getAttribute && e.target.getAttribute('data-f');
+    if (f) { mFilter = f; lsSet('rf_mf', f); renderM(); }
+  }, false);
+  each2(document.querySelectorAll('#mDrawer .mt'), function (el) {
+    el.addEventListener('click', function () {
+      mTab = el.getAttribute('data-t'); mEps = null; $('mq').value = '';
+      each2(document.querySelectorAll('#mDrawer .mt'), function (x) { x.className = 'mt' + (x === el ? ' on' : ''); });
+      $('mq').placeholder = mTab === 'r' ? 'Buscar rádio ou cidade' : 'Buscar podcast';
+      renderM();
+    }, false);
+  });
+  function each2(l, fn) { for (var i = 0; i < l.length; i++) fn(l[i]); }
+  var mqT = null;
+  $('mq').addEventListener('input', function () { if (mTab === 'r') { clearTimeout(mqT); mqT = setTimeout(renderM, 250); } }, false);
+  $('mq').addEventListener('keydown', function (e) { if (e.keyCode === 13) { this.blur(); if (mTab === 'p') { mEps = null; searchPods(); } else renderM(); } }, false);
+  $('mClose').addEventListener('click', closeM, false);
+
+  // --- notícias: uma manchete por vez, embaixo ---
+  var news = [], newsI = 0, newsT = null, rotT = null;
+  function loadNews() {
+    clearTimeout(newsT);
+    if (!S.news || !S.key) { news = []; showNews(); return; }
+    var q = '', i; for (i = 0; i < FEEDS.length; i++) q += '&u=' + encodeURIComponent(FEEDS[i]);
+    jsonp(svc('a=rss&n=30' + q), 40000, function (j) {
+      if (j && j.items && j.items.length) { news = j.items; newsI = 0; }
+      showNews();
+    });
+    newsT = setTimeout(loadNews, 20 * 60000);
+  }
+  function showNews() {
+    var on = S.news && news.length > 0;
+    $('tk').style.display = on ? 'block' : 'none';
+    document.body.className = document.body.className.replace(/\s*tkon/g, '') + (on ? ' tkon' : '');
+    clearInterval(rotT);
+    if (!on) return;
+    function put() {
+      var it = news[newsI % news.length]; newsI++;
+      $('tkTxt').style.opacity = 0;
+      setTimeout(function () { $('tkTxt').innerHTML = '<i>' + esc(it.s) + '</i>' + esc(it.t); $('tkTxt').style.opacity = 1; }, 600);
+    }
+    put(); rotT = setInterval(put, 10000);
+  }
+  function mApply(reloadNews) {
+    if (!S.music && mOpen) closeM();
+    if (!now) now = null;
+    pill();
+    if (reloadNews) loadNews();
+  }
+
   /* ---------- Início ---------- */
-  applyLook(); tick(); loadWx();
+  applyLook(); tick(); loadWx(); mApply(true);
   dbOpen(function () {
     loadIds(function () {
       updateCount();
