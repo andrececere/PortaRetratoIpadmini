@@ -224,9 +224,10 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
   <h3>Rádio e notícias</h3>
   <label class="row">Mostrar rádio e podcast <input type="checkbox" id="sMusic"></label>
   <label class="row">Notícias embaixo <input type="checkbox" id="sNews"></label>
-  <div class="small">As notícias usam o mesmo serviço do Google da Central. Cole a chave (e o endereço, se for outro serviço):</div>
+  <div class="small">Notícias e a previsão de cidades longe de Pelotas usam um serviço gratuito na sua conta Google (uns 5 minutos para criar, uma vez só). É o mesmo da Central: quem já tem, só cola aqui.<br>
+  <b>Como criar:</b> no computador, abra <b>github.com/andrececere/CentralIpadmini</b> e siga o "Passo a passo". No fim você terá um endereço (script.google.com/…) e uma chave. Cole os dois abaixo.</div>
   <div style="margin-top:8px"><input id="sKey" type="text" placeholder="Chave de acesso" autocomplete="off" autocorrect="off" autocapitalize="off"></div>
-  <div style="margin-top:8px"><input id="sProxy" type="text" placeholder="Endereço do serviço (opcional)" autocomplete="off" autocorrect="off" autocapitalize="off"></div>
+  <div style="margin-top:8px"><input id="sProxy" type="text" placeholder="Endereço do seu serviço (script.google.com/…)" autocomplete="off" autocorrect="off" autocapitalize="off"></div>
 
   <h3>Dicas</h3>
   <p class="small">• Toque na foto para abrir os ajustes. Deslize para os lados para trocar de foto.<br>
@@ -716,9 +717,25 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
     try { cached = JSON.parse(lsGet('rf_wx2') || 'null'); } catch (e) {}
     if (!lastWx && cached && cached.days && new Date().getTime() - cached.t < 12 * 3600000) renderWx(cached);
     else if (!lastWx) renderWx(null);
+    // O robô do site é de Pelotas: só vale para quem está a até 60 km. Longe disso, usa o serviço (com chave).
+    var dLat = (S.lat + 31.7654) * 111, dLon = (S.lon + 52.3376) * 111 * Math.cos(S.lat * Math.PI / 180);
+    var perto = Math.sqrt(dLat * dLat + dLon * dLon) < 60;
+    if (!perto && S.key) {
+      jsonp(svc('a=wx&lat=' + S.lat + '&lon=' + S.lon), 30000, function (j) {
+        var w3 = j && !j.error ? normalize(j, S.city || j.city, 'serviço') : null;
+        if (w3) { wxOk(w3); return; }
+        $('wxStatus').textContent = j && /negado/.test(j.error || '') ? 'Chave do serviço incorreta (Ajustes → Rádio e notícias).' : 'Serviço indisponível; tentando direto.';
+        direto(null);
+      });
+      return;
+    }
+    if (!perto) { direto(null); return; }
     xhrJSON(['weather.json?t=' + new Date().getTime()], 15000, function (f) {
       var w = f ? normalize(f, f.city || 'Previsão', 'site', f.updated ? f.updated * 1000 : null) : null;
       if (w && new Date().getTime() - w.t < 12 * 3600000) { wxOk(w); return; }
+      direto(w);
+    });
+    function direto(w) {
       var path = '/v1/forecast?latitude=' + S.lat + '&longitude=' + S.lon +
         '&current=temperature_2m,weather_code,is_day&hourly=precipitation_probability,precipitation,weather_code,wind_gusts_10m&forecast_hours=36' +
         '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum&timezone=auto&forecast_days=4';
@@ -727,9 +744,10 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
         if (w2) { if (w && w.fx) w2.fx = w.fx; wxOk(w2); return; }
         if (!lastWx) $('wxDesc').textContent = 'Previsão indisponível';
         $('wxStatus').textContent = 'Não foi possível atualizar a previsão. Tentando de novo em 5 min.';
+        if (!perto && !S.key) $('wxStatus').textContent = 'Para a previsão de ' + S.city + ' neste iPad, ative o serviço em Ajustes → Rádio e notícias.';
         wxTimer = setTimeout(loadWx, 5 * 60000);
       });
-    });
+    }
   }
   function searchCity() {
     var q = $('city').value.replace(/^\s+|\s+$/g, '');
