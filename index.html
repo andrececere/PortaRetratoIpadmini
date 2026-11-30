@@ -744,8 +744,18 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
     }
     if (!perto) { direto(null); return; }
     xhrJSON(['weather.json?t=' + new Date().getTime()], 15000, function (f) {
-      var w = f ? normalize(f, f.city || 'Previsão', 'site', f.updated ? f.updated * 1000 : null) : null;
-      if (w && new Date().getTime() - w.t < 12 * 3600000) { wxOk(w); return; }
+      var w = f ? normalize(f, f.city || 'Previsão', 'site', f.updated ? f.updated * 1000 : null) : null, ag = w ? new Date().getTime() - w.t : 1e12;
+      if (w && ag < 3600000) { wxOk(w); return; }
+      // arquivo com mais de 1 h (o GitHub às vezes atrasa o robô): pede ao serviço e mantém alertas e câmbio do arquivo
+      if (S.key) {
+        jsonp(svc('a=wx&lat=' + S.lat + '&lon=' + S.lon), 30000, function (j) {
+          var w4 = j && !j.error ? normalize(j, S.city || j.city, 'serviço') : null;
+          if (w4) { if (w) { w4.alerts = w.alerts; w4.fx = w.fx; } wxOk(w4); return; }
+          if (w && ag < 12 * 3600000) wxOk(w); else direto(w);
+        });
+        return;
+      }
+      if (w && ag < 12 * 3600000) { wxOk(w); return; }
       direto(w);
     });
     function direto(w) {
@@ -1076,7 +1086,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
   }
 
   /* ---------- Versão nova: confere a cada 3 h (arquivo de poucos bytes) e recarrega quando não está tocando nada ---------- */
-  var APP_VER = '1.5';
+  var APP_VER = '1.6';
   function checkVer() {
     var x = new XMLHttpRequest();
     x.onreadystatechange = function () {
