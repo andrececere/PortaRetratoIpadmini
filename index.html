@@ -43,6 +43,8 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
 #wxMain{font-size:52px;line-height:1;margin-top:6px}
 #wxIcon{font-size:34px;vertical-align:8px;margin-right:4px}
 #wxDesc{font-size:17px;opacity:.9;margin-top:4px}
+#wxUpd{font-size:11px;opacity:.5;text-align:right;margin-top:6px}
+#wxUpd.old{opacity:.95;color:#f2a654}
 #wxDays{margin-top:8px;border-collapse:collapse;margin-left:auto}
 #wxDays td{font-size:16px;padding:2px 0 2px 12px;text-align:right;opacity:.9}
 #fx{font-size:17px;line-height:1.5;display:none}
@@ -138,6 +140,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
     <div id="wxMain" class="num"><span id="wxIcon"></span><span id="wxTemp"></span></div>
     <div id="wxDesc"></div>
     <table id="wxDays"></table>
+    <div id="wxUpd"></div>
   </div>
   <div id="alerts" class="card"></div>
 </div>
@@ -488,7 +491,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
     $('greet').textContent = h >= 5 && h < 12 ? 'Bom dia' : (h >= 12 && h < 18 ? 'Boa tarde' : 'Boa noite');
     var key = d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
     if (key !== lastDay) { lastDay = key; buildCalendar(d); updateCountdown(d); }
-    if (lastWx && m % 5 === 0) renderAlerts(lastWx);
+    if (lastWx && m % 5 === 0) { renderAlerts(lastWx); wxAge(); }
     checkNight(h);
   }
   function buildCalendar(d) {
@@ -675,7 +678,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
 
   var wxTimer = null, lastWx = null;
   function renderWx(w) {
-    lastWx = w;
+    lastWx = w; wxAge();
     renderAlerts(w); renderFx(w);
     if (!S.wx) { $('wx').style.display = 'none'; return; }
     if (!w) {
@@ -703,11 +706,21 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
     $('wxDays').innerHTML = rows;
     $('wx').style.display = 'block';
   }
+  // linha discreta no cartão: hora da previsão; fica laranja se passar de 2 h sem atualizar
+  function wxAge() {
+    var w = lastWx, el = $('wxUpd');
+    if (!w || !w.t) { el.textContent = ''; return; }
+    var u = new Date(w.t), hm = pad(u.getHours()) + ':' + pad(u.getMinutes()), old = new Date().getTime() - w.t > 2 * 3600000;
+    var dia = new Date().toDateString() === u.toDateString() ? '' : ' de ' + u.getDate() + '/' + (u.getMonth() + 1);
+    el.textContent = (old ? 'sem atualizar desde ' : 'atualizado às ') + hm + dia;
+    el.className = old ? 'old' : '';
+  }
   function wxOk(w) {
     lsSet('rf_wx2', JSON.stringify(w)); renderWx(w);
     var u = new Date(w.t);
     $('wxStatus').textContent = (w.src === 'site' ? 'Previsão do arquivo do site (' + w.city + '), ' : 'Previsão direta, ') +
       'atualizada às ' + pad(u.getHours()) + ':' + pad(u.getMinutes()) + '.';
+    wxAge();
     wxTimer = setTimeout(loadWx, 15 * 60000);
   }
   function loadWx() {
@@ -1062,6 +1075,21 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#fff;o
     if (reloadNews) loadNews();
   }
 
+  /* ---------- Versão nova: confere a cada 3 h (arquivo de poucos bytes) e recarrega quando não está tocando nada ---------- */
+  var APP_VER = '1.5';
+  function checkVer() {
+    var x = new XMLHttpRequest();
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4) return;
+      var v = (x.responseText || '').replace(/\s/g, '');
+      if (x.status === 200 && /^[0-9.]+$/.test(v) && v !== APP_VER) {
+        if (want || panelOpen || mOpen) { setTimeout(checkVer, 10 * 60000); return; }
+        location.replace(location.pathname + '?v=' + v);
+      }
+    };
+    try { x.open('GET', 'version.txt?t=' + new Date().getTime(), true); x.send(); } catch (e) {}
+  }
+  setTimeout(checkVer, 60000); setInterval(checkVer, 3 * 3600000);
   /* ---------- Início ---------- */
   applyLook(); tick(); loadWx(); mApply(true);
   dbOpen(function () {
